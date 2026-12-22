@@ -106,7 +106,7 @@ Optional query `sort`, e.g. `GET /products?sort=price_asc`:
 - `price_asc`: cheapest first by `pricePaise`. `price_desc`: most expensive first.
 - Products with the same price keep their seed order in both directions.
 - Any other value (including empty): `422 invalid_input`.
-- Combines with `category` and `q`: the filters are applied first, then the sort.
+- Combines with `category`, `q` and the price range: the filters are applied first, then the sort.
 - Without the parameter the order is unchanged.
 
 Optional query `q`, e.g. `GET /products?q=tea`:
@@ -117,6 +117,15 @@ Optional query `q`, e.g. `GET /products?q=tea`:
 - Combines with `category` and `sort`: a product must match every filter given.
 - No match: `200` with an empty `products` list.
 - Without the parameter the response is unchanged.
+
+Optional queries `minPaise` and `maxPaise`, e.g. `GET /products?minPaise=4500&maxPaise=9900`:
+
+- Return only products whose `pricePaise` is between the two, including both ends. Either may be used alone.
+- Each is a whole number of 0 or more written in digits only. Otherwise `422 invalid_input`.
+- `minPaise` above `maxPaise` gives `422 invalid_input`. Equal values are allowed.
+- Combines with `category`, `q` and `sort`: a product must match every filter given.
+- No match: `200` with an empty `products` list.
+- Without these parameters the response is unchanged.
 
 ### GET /products/:id
 

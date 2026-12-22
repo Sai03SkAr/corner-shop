@@ -15,6 +15,18 @@ export function listProductsNamed(products: Product[], text: string): Product[] 
   return products.filter((p) => p.name.toLowerCase().includes(needle));
 }
 
+export interface PriceRange {
+  minPaise: number | undefined;
+  maxPaise: number | undefined;
+}
+
+// Both ends are inclusive; an undefined bound is open on that side.
+export function listProductsInPriceRange(products: Product[], range: PriceRange): Product[] {
+  return products.filter(
+    (p) => (range.minPaise === undefined || p.pricePaise >= range.minPaise) && (range.maxPaise === undefined || p.pricePaise <= range.maxPaise),
+  );
+}
+
 export type PriceSort = 'price_asc' | 'price_desc';
 
 // Array.prototype.sort is stable, so products with equal prices keep their input order in both directions.
