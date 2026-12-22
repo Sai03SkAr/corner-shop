@@ -39,7 +39,7 @@ function isCalendarDate(raw: string): boolean {
     return false;
   }
   const probe = new Date(0);
-  probe.setUTCFullYear(Number(raw.slice(0, 4)), Number(raw.slice(5, 7)) - 1, Number(raw.slice(9, 10)));
+  probe.setUTCFullYear(Number(raw.slice(0, 4)), Number(raw.slice(5, 7)) - 1, Number(raw.slice(8, 10)));
   return probe.toISOString().slice(0, 10) === raw;
 }
 
