@@ -3,7 +3,7 @@ import { authenticate, requireAdmin } from '../shared/auth.ts';
 import { ApiError } from '../shared/errors.ts';
 import type { AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
-import { lowStockReport, salesReport, topProductsReport } from './logic.ts';
+import { lowStockReport, salesReport, topProductsReport, type SalesRange } from './logic.ts';
 
 const DEFAULT_LOW_STOCK_THRESHOLD = 10;
 const MAX_LOW_STOCK_THRESHOLD = 1000;
@@ -32,10 +32,43 @@ function parseTopProductsLimit(raw: string | undefined): number {
   return value;
 }
 
+const DATE_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+function isCalendarDate(raw: string): boolean {
+  if (!DATE_PATTERN.test(raw)) {
+    return false;
+  }
+  const probe = new Date(0);
+  probe.setUTCFullYear(Number(raw.slice(0, 4)), Number(raw.slice(5, 7)) - 1, Number(raw.slice(9, 10)));
+  return probe.toISOString().slice(0, 10) === raw;
+}
+
+function parseDate(raw: string | undefined, name: string): string | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (!isCalendarDate(raw)) {
+    throw new ApiError(422, 'invalid_input', `${name} must be a real calendar date in the form YYYY-MM-DD`);
+  }
+  return raw;
+}
+
+function parseSalesRange(rawFrom: string | undefined, rawTo: string | undefined): SalesRange {
+  const from = parseDate(rawFrom, 'from');
+  const to = parseDate(rawTo, 'to');
+  if (from !== undefined && to !== undefined && from > to) {
+    throw new ApiError(422, 'invalid_input', 'from must not be later than to');
+  }
+  return { from, to };
+}
+
 export function reportRoutes(state: State): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
 
-  router.get('/admin/reports/sales', authenticate(state), requireAdmin, (c) => c.json(salesReport(state)));
+  router.get('/admin/reports/sales', authenticate(state), requireAdmin, (c) => {
+    const range = parseSalesRange(c.req.query('from'), c.req.query('to'));
+    return c.json(salesReport(state, range));
+  });
 
   router.get('/admin/reports/low-stock', authenticate(state), requireAdmin, (c) => {
     const threshold = parseThreshold(c.req.query('threshold'));

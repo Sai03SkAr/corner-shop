@@ -5,8 +5,19 @@ export interface SalesReport {
   revenuePaise: number;
 }
 
-export function salesReport(state: State): SalesReport {
-  const counted = state.orders.filter((order) => order.status !== 'placed');
+export interface SalesRange {
+  from?: string | undefined;
+  to?: string | undefined;
+}
+
+function isWithinRange(createdAt: string, range: SalesRange): boolean {
+  // createdAt is an ISO timestamp in UTC, so its first ten characters are the UTC day (YYYY-MM-DD).
+  const day = createdAt.slice(0, 10);
+  return (range.from === undefined || day >= range.from) && (range.to === undefined || day <= range.to);
+}
+
+export function salesReport(state: State, range: SalesRange = {}): SalesReport {
+  const counted = state.orders.filter((order) => order.status === 'placed' && isWithinRange(order.createdAt, range));
   return {
     orders: counted.length,
     revenuePaise: counted.reduce((sum, order) => sum + order.totalPaise, 0),
