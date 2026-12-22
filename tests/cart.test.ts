@@ -148,4 +148,64 @@ describe('cart', () => {
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('not_found');
   });
+
+  it('sets a line to exactly the patched quantity', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-pen', quantity: 3 } });
+    const res = await call<CartBody>(app, 'PATCH', '/cart/items/p-pen', { token: alice, body: { quantity: 7 } });
+    expect(res.status).toBe(200);
+    expect(res.body.lines).toHaveLength(1);
+    expect(res.body.lines[0]?.quantity).toBe(7);
+  });
+
+  it('removes the line when the patched quantity is 0', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-pen', quantity: 3 } });
+    const res = await call<CartBody>(app, 'PATCH', '/cart/items/p-pen', { token: alice, body: { quantity: 0 } });
+    expect(res.status).toBe(200);
+    expect(res.body.lines).toEqual([]);
+  });
+
+  it.each([
+    ['negative', -1],
+    ['above the maximum', 51],
+    ['fractional', 1.5],
+    ['a string', '2'],
+    ['null', null],
+  ])('answers 422 invalid_input for a patched quantity that is %s', async (_label, quantity) => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-pen', quantity: 3 } });
+    const res = await call<ErrorBody>(app, 'PATCH', '/cart/items/p-pen', { token: alice, body: { quantity } });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('invalid_input');
+    const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+    expect(cart.body.lines[0]?.quantity).toBe(3);
+  });
+
+  it('answers 404 not_found when patching a product that is not in the cart', async () => {
+    const res = await call<ErrorBody>(createApp(), 'PATCH', '/cart/items/p-pen', {
+      token: alice,
+      body: { quantity: 2 },
+    });
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('not_found');
+  });
+
+  it('answers 409 out_of_stock and keeps the cart when the patched quantity exceeds stock', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-lamp', quantity: 2 } });
+    const res = await call<ErrorBody>(app, 'PATCH', '/cart/items/p-lamp', { token: alice, body: { quantity: 6 } });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('out_of_stock');
+    const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+    expect(cart.body.lines[0]?.quantity).toBe(2);
+  });
+
+  it('allows a patched quantity equal to the stock', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-lamp', quantity: 2 } });
+    const res = await call<CartBody>(app, 'PATCH', '/cart/items/p-lamp', { token: alice, body: { quantity: 5 } });
+    expect(res.status).toBe(200);
+    expect(res.body.lines[0]?.quantity).toBe(5);
+  });
 });

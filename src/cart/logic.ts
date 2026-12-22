@@ -41,3 +41,20 @@ export function removeItem(state: State, userId: string, productId: string): voi
   }
   cart.items.splice(index, 1);
 }
+
+export function setQuantity(state: State, userId: string, productId: string, quantity: number): void {
+  const cart = getCart(state, userId);
+  const item = cart.items.find((line) => line.productId === productId);
+  if (item === undefined) {
+    throw new ApiError(404, 'not_found', 'Item is not in the cart');
+  }
+  if (quantity === 0) {
+    cart.items.splice(cart.items.indexOf(item), 1);
+    return;
+  }
+  const stock = state.products.get(productId)?.stock ?? 0;
+  if (quantity > stock) {
+    throw new ApiError(409, 'out_of_stock', 'Not enough stock for this quantity');
+  }
+  item.quantity = quantity;
+}
