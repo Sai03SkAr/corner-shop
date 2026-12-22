@@ -14,6 +14,15 @@ export function requireText(body: Record<string, unknown>, field: string): strin
   return value;
 }
 
+export function requireTrimmedText(body: Record<string, unknown>, field: string, min: number, max: number): string {
+  const value = body[field];
+  const trimmed = typeof value === 'string' ? value.trim() : undefined;
+  if (trimmed === undefined || trimmed.length < min || trimmed.length > max) {
+    throw invalid(field, `must be a string of ${min} to ${max} characters after trimming`);
+  }
+  return trimmed;
+}
+
 export function requireInteger(body: Record<string, unknown>, field: string, min: number, max: number): number {
   const value = body[field];
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {

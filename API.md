@@ -173,6 +173,15 @@ A cancelled order cannot be refunded: `POST /orders/:id/refund` answers `409 not
 
 Auth: any user. `200 { id, role, name, email }`.
 
+### PATCH /account
+
+Auth: any user. Body `{ "name": "..." }` changes the caller's own display name and answers `200` with the account, `{ id, role, name, email }`.
+
+- The name is trimmed first, then must be 1 to 60 characters. Otherwise `422 invalid_input`, nothing changes.
+- Only `name` is read: `id`, `role` and `email` in the body are ignored.
+- Afterwards `GET /account` shows the new name; other users are unaffected.
+- No token gives `401 unauthenticated`.
+
 ### GET /admin/reports/sales
 
 Auth: admin only (customers get `403 forbidden`). `200 { "orders": integer, "revenuePaise": integer }`, counting orders whose status is `placed` (refunded and cancelled orders are left out) and summing their `totalPaise`.
