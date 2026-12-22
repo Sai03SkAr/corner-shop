@@ -36,7 +36,7 @@ export interface LowStockReport {
 }
 
 function compareLowStock(a: Product, b: Product): number {
-  if (a.stock === b.stock) {
+  if (a.stock !== b.stock) {
     return a.stock - b.stock;
   }
   if (a.id === b.id) {
