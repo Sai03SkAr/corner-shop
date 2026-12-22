@@ -35,6 +35,18 @@ export function listOrders(state: State, customerId: string): Order[] {
   return state.orders.filter((order) => order.customer === customerId);
 }
 
+export interface OrderPage {
+  orders: Order[];
+  total: number;
+}
+
+// `total` counts all the caller's orders; `limit` undefined means every order from `offset` on.
+export function listOrderPage(state: State, customerId: string, limit: number | undefined, offset: number): OrderPage {
+  const own = listOrders(state, customerId);
+  const end = limit === undefined ? undefined : offset + limit;
+  return { orders: own.slice(offset, end), total: own.length };
+}
+
 // Another customer's order is reported as missing so its existence never leaks.
 export function findVisibleOrder(state: State, user: User, id: string): Order {
   const order = state.orders.find((candidate) => candidate.id === id);

@@ -170,7 +170,14 @@ Order ids are `o-1`, `o-2`, ... across all customers, in creation order.
 
 ### GET /orders
 
-Auth: any user. `200 { "orders": [Order, ...] }` containing only the caller's orders (admins included), oldest first.
+Auth: any user. `200 { "orders": [Order, ...], "total": integer }` containing only the caller's orders (admins included), oldest first. `total` is the number of all the caller's orders, not the number on the page, and is included with or without paging.
+
+Optional paging queries, e.g. `GET /orders?limit=10&offset=20`:
+
+- `limit`: integer from 1 to 50 inclusive. Without it, every order from `offset` on is returned.
+- `offset`: integer of 0 or more. Without it, the offset is 0.
+- Any other value (empty, negative, decimal, non-numeric, or a `limit` outside 1 to 50): `422 invalid_input`.
+- An offset past the end gives `200` with an empty `orders` list and the correct `total`.
 
 ### GET /orders/:id
 
