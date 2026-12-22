@@ -134,6 +134,12 @@ Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthentic
 
 Auth: any user. `200 Cart`.
 
+### DELETE /cart
+
+Auth: any user. Empties the caller's cart in one call: every line and the coupon are removed. `200 Cart` with `lines` empty, all amounts `0` and `coupon` `null`. Calling it on an empty cart also returns `200`.
+
+It changes only the caller's cart and never changes product stock.
+
 ### POST /cart/items
 
 Auth: any user. Body `{ "productId": string, "quantity": integer }`.

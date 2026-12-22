@@ -149,6 +149,48 @@ describe('cart', () => {
     expect(res.body.error.code).toBe('not_found');
   });
 
+  it('empties the cart and the coupon in one call', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-tea', quantity: 2 } });
+    await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+    const res = await call<CartBody>(app, 'DELETE', '/cart', { token: alice });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ lines: [], subtotalPaise: 0, discountPaise: 0, totalPaise: 0, coupon: null });
+  });
+
+  it('answers 200 with the empty cart when the cart is already empty', async () => {
+    const res = await call<CartBody>(createApp(), 'DELETE', '/cart', { token: alice });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ lines: [], subtotalPaise: 0, discountPaise: 0, totalPaise: 0, coupon: null });
+  });
+
+  it('clears only the caller cart', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-pen', quantity: 1 } });
+    await call(app, 'POST', '/cart/items', { token: 'token-bob', body: { productId: 'p-pen', quantity: 2 } });
+    await call(app, 'DELETE', '/cart', { token: alice });
+    const bob = await call<CartBody>(app, 'GET', '/cart', { token: 'token-bob' });
+    expect(bob.body.lines).toHaveLength(1);
+    expect(bob.body.lines[0]?.quantity).toBe(2);
+  });
+
+  it('never changes product stock', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-lamp', quantity: 5 } });
+    await call(app, 'DELETE', '/cart', { token: alice });
+    const res = await call<{ stock: number }>(app, 'GET', '/products/p-lamp');
+    expect(res.body.stock).toBe(5);
+  });
+
+  it('still removes a single item with DELETE /cart/items/:productId', async () => {
+    const app = createApp();
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-pen', quantity: 1 } });
+    await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-tea', quantity: 2 } });
+    const res = await call<CartBody>(app, 'DELETE', '/cart/items/p-pen', { token: alice });
+    expect(res.status).toBe(200);
+    expect(res.body.lines.map((line) => line.productId)).toEqual(['p-tea']);
+  });
+
   it('sets a line to exactly the patched quantity', async () => {
     const app = createApp();
     await call(app, 'POST', '/cart/items', { token: alice, body: { productId: 'p-pen', quantity: 3 } });
