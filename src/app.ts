@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { accountRoutes } from './accounts/routes.ts';
+import { cancellationRoutes } from './cancellations/routes.ts';
 import { cartRoutes } from './cart/routes.ts';
 import { couponRoutes } from './coupons/routes.ts';
 import { orderRoutes } from './orders/routes.ts';
@@ -23,6 +24,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.route('/', couponRoutes(state));
   app.route('/', orderRoutes(state));
   app.route('/', refundRoutes(state));
+  app.route('/', cancellationRoutes(state));
   app.route('/', accountRoutes(state));
   app.route('/', reportRoutes(state));
 

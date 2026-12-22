@@ -24,6 +24,15 @@ describe('sales report', () => {
     expect(res.body).toEqual({ orders: 2, revenuePaise: 29000 });
   });
 
+  it('leaves cancelled orders out of the count and revenue', async () => {
+    const app = createApp();
+    await placeOrder(app, 'token-alice', 'p-tea', 1);
+    const cancelled = await placeOrder(app, 'token-bob', 'p-lamp', 1);
+    await call(app, 'POST', `/orders/${cancelled}/cancel`, { token: 'token-bob' });
+    const res = await call<SalesBody>(app, 'GET', '/admin/reports/sales', { token: 'token-admin' });
+    expect(res.body).toEqual({ orders: 1, revenuePaise: 25000 });
+  });
+
   it('answers 403 forbidden to customers', async () => {
     const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/sales', { token: 'token-alice' });
     expect(res.status).toBe(403);

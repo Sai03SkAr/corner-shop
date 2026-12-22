@@ -31,7 +31,9 @@ The `message` is human text and may change; tests should rely on the status and 
 | 409 | `coupon_minimum` | `POST /cart/coupon` names a coupon whose minimum subtotal the cart does not reach |
 | 409 | `out_of_stock` | Requested quantity exceeds stock |
 | 409 | `empty_cart` | `POST /orders` with an empty cart |
-| 409 | `already_refunded` | Refunding an order that is not `placed` |
+| 409 | `already_refunded` | Refunding an order that is already `refunded` |
+| 409 | `not_cancellable` | Cancelling an order that is not `placed` (whatever its age), or refunding a `cancelled` order |
+| 409 | `cancel_window_closed` | Cancelling a `placed` order more than 30 minutes after its `createdAt` |
 | 413 | `payload_too_large` | Body over 10 000 characters |
 | 422 | `invalid_input` | Body is not an object, or a field fails its rule |
 | 500 | `internal_error` | Unexpected failure; the message never carries details |
@@ -78,7 +80,7 @@ Carts start empty. The first order id is `o-1`.
 
 **Cart**: `{ lines, subtotalPaise, discountPaise, totalPaise, coupon }` where each line is `{ productId, name, quantity, unitPaise, linePaise }` in the order the products were first added, and `coupon` is the applied code or `null`. `linePaise = unitPaise * quantity`, `subtotalPaise` is the sum of lines, `totalPaise = subtotalPaise - discountPaise`.
 
-**Order**: `{ id, customer, status, lines, subtotalPaise, discountPaise, totalPaise, createdAt }`. `status` is `placed` or `refunded`. `customer` is the user id. Lines are the same shape as cart lines.
+**Order**: `{ id, customer, status, lines, subtotalPaise, discountPaise, totalPaise, createdAt }`. `status` is `placed`, `refunded` or `cancelled`. `customer` is the user id. Lines are the same shape as cart lines.
 
 ## Routes
 
@@ -155,7 +157,17 @@ Auth: any user. The caller's own order, or any order for an admin: `200 Order`. 
 
 ### POST /orders/:id/refund
 
-Auth: any user, with the same visibility as `GET /orders/:id` (own order, or admin for any). Fully refunds a `placed` order: stock is restored for every line, `status` becomes `refunded`, and the response is `200 Order`. An order that is already `refunded`: `409 already_refunded` (stock is not restored again). Invisible or unknown order: `404 not_found`.
+Auth: any user, with the same visibility as `GET /orders/:id` (own order, or admin for any). Fully refunds a `placed` order: stock is restored for every line, `status` becomes `refunded`, and the response is `200 Order`. An order that is already `refunded`: `409 already_refunded` (stock is not restored again). A `cancelled` order: `409 not_cancellable`. Invisible or unknown order: `404 not_found`.
+
+### POST /orders/:id/cancel
+
+Auth: any user, with the same visibility as `GET /orders/:id` (own order, or admin for any). Cancels a `placed` order up to and including 30 minutes after its `createdAt`: stock is restored for every line, `status` becomes `cancelled`, and the response is `200 Order`.
+
+- Later than 30 minutes after `createdAt`: `409 cancel_window_closed`, nothing changes.
+- An order that is not `placed` (already `cancelled` or `refunded`), whatever its age: `409 not_cancellable`, nothing changes.
+- Invisible or unknown order: `404 not_found`.
+
+A cancelled order cannot be refunded: `POST /orders/:id/refund` answers `409 not_cancellable`.
 
 ### GET /account
 
@@ -163,7 +175,7 @@ Auth: any user. `200 { id, role, name, email }`.
 
 ### GET /admin/reports/sales
 
-Auth: admin only (customers get `403 forbidden`). `200 { "orders": integer, "revenuePaise": integer }`, counting orders whose status is not `refunded` and summing their `totalPaise`.
+Auth: admin only (customers get `403 forbidden`). `200 { "orders": integer, "revenuePaise": integer }`, counting orders whose status is `placed` (refunded and cancelled orders are left out) and summing their `totalPaise`.
 
 ## Unknown routes
 
