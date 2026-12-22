@@ -3,7 +3,7 @@ import { authenticate, requireAdmin } from '../shared/auth.ts';
 import { ApiError } from '../shared/errors.ts';
 import type { AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
-import { lowStockReport, salesReport, topProductsReport, type SalesRange } from './logic.ts';
+import { categorySalesReport, lowStockReport, salesReport, topProductsReport, type SalesRange } from './logic.ts';
 
 const DEFAULT_LOW_STOCK_THRESHOLD = 10;
 const MAX_LOW_STOCK_THRESHOLD = 1000;
@@ -78,6 +78,10 @@ export function reportRoutes(state: State): Hono<AppEnv> {
   router.get('/admin/reports/top-products', authenticate(state), requireAdmin, (c) => {
     const limit = parseTopProductsLimit(c.req.query('limit'));
     return c.json(topProductsReport(state, limit));
+  });
+
+  router.get('/admin/reports/categories', authenticate(state), requireAdmin, (c) => {
+    return c.json(categorySalesReport(state));
   });
 
   return router;

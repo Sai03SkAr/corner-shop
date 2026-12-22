@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
-import { call, placeOrder, type App, type ErrorBody } from './support.ts';
+import { addToCart, call, placeOrder, type App, type ErrorBody } from './support.ts';
 
 interface SalesBody {
   orders: number;
@@ -299,6 +299,75 @@ describe('top-products report', () => {
 
   it('answers 401 without a token', async () => {
     const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/top-products');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('unauthenticated');
+  });
+});
+
+interface CategoriesBody {
+  categories: { category: string; units: number; revenuePaise: number }[];
+}
+
+describe('category sales report', () => {
+  it('returns an empty list for a fresh shop', async () => {
+    const res = await call<CategoriesBody>(createApp(), 'GET', '/admin/reports/categories', {
+      token: 'token-admin',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ categories: [] });
+  });
+
+  it('lists categories A to Z with units and revenue summed over placed orders', async () => {
+    const app = createApp();
+    await placeOrder(app, 'token-alice', 'p-pen', 2);
+    await placeOrder(app, 'token-bob', 'p-book', 1);
+    await placeOrder(app, 'token-bob', 'p-pen', 1);
+    await placeOrder(app, 'token-alice', 'p-tea', 1);
+    const res = await call<CategoriesBody>(app, 'GET', '/admin/reports/categories', { token: 'token-admin' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      categories: [
+        { category: 'grocery', units: 1, revenuePaise: 25000 },
+        { category: 'stationery', units: 4, revenuePaise: 15900 },
+      ],
+    });
+  });
+
+  it('leaves out categories with no sales', async () => {
+    const app = createApp();
+    await placeOrder(app, 'token-alice', 'p-tea', 1);
+    const res = await call<CategoriesBody>(app, 'GET', '/admin/reports/categories', { token: 'token-admin' });
+    expect(res.body.categories.map((c) => c.category)).toEqual(['grocery']);
+  });
+
+  it('counts line totals before any coupon discount', async () => {
+    const app = createApp();
+    await addToCart(app, 'token-alice', 'p-tea', 2);
+    await call(app, 'POST', '/cart/coupon', { token: 'token-alice', body: { code: 'WELCOME10' } });
+    await call(app, 'POST', '/orders', { token: 'token-alice' });
+    const res = await call<CategoriesBody>(app, 'GET', '/admin/reports/categories', { token: 'token-admin' });
+    expect(res.body).toEqual({ categories: [{ category: 'grocery', units: 2, revenuePaise: 50000 }] });
+  });
+
+  it('does not count refunded or cancelled orders', async () => {
+    const app = createApp();
+    await placeOrder(app, 'token-alice', 'p-tea', 1);
+    const refunded = await placeOrder(app, 'token-bob', 'p-lamp', 1);
+    const cancelled = await placeOrder(app, 'token-bob', 'p-pen', 2);
+    await call(app, 'POST', `/orders/${refunded}/refund`, { token: 'token-bob' });
+    await call(app, 'POST', `/orders/${cancelled}/cancel`, { token: 'token-bob' });
+    const res = await call<CategoriesBody>(app, 'GET', '/admin/reports/categories', { token: 'token-admin' });
+    expect(res.body).toEqual({ categories: [{ category: 'grocery', units: 1, revenuePaise: 25000 }] });
+  });
+
+  it('answers 403 forbidden to customers', async () => {
+    const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/categories', { token: 'token-alice' });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('forbidden');
+  });
+
+  it('answers 401 without a token', async () => {
+    const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/categories');
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('unauthenticated');
   });

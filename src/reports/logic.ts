@@ -82,3 +82,36 @@ export function topProductsReport(state: State, limit: number): TopProductsRepor
   const products = [...totals.values()].sort(compareTopProducts).slice(0, limit);
   return { products };
 }
+
+export interface CategorySales {
+  category: string;
+  units: number;
+  revenuePaise: number;
+}
+
+export interface CategorySalesReport {
+  categories: CategorySales[];
+}
+
+// Category names are ordered A to Z.
+function compareCategories(a: CategorySales, b: CategorySales): number {
+  return a.category < b.category ? -1 : 1;
+}
+
+// Revenue is the sum of line totals before any coupon discount.
+export function categorySalesReport(state: State): CategorySalesReport {
+  const totals = new Map<string, CategorySales>();
+  const placedLines = state.orders.filter((order) => order.status === 'placed').flatMap((order) => order.lines);
+  for (const line of placedLines) {
+    const product = state.products.get(line.productId);
+    if (product === undefined) {
+      continue;
+    }
+    const entry = totals.get(product.category) ?? { category: product.category, units: 0, revenuePaise: 0 };
+    entry.units += line.quantity;
+    entry.revenuePaise += line.linePaise;
+    totals.set(product.category, entry);
+  }
+  const categories = [...totals.values()].sort(compareCategories);
+  return { categories };
+}
