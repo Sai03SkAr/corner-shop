@@ -46,7 +46,7 @@ function parsePaise(name: string, raw: string | undefined): number | undefined {
 
 function parsePriceRange(rawMin: string | undefined, rawMax: string | undefined): PriceRange {
   const range: PriceRange = { minPaise: parsePaise('minPaise', rawMin), maxPaise: parsePaise('maxPaise', rawMax) };
-  if (range.minPaise !== undefined && range.maxPaise !== undefined && range.minPaise >= range.maxPaise) {
+  if (range.minPaise !== undefined && range.maxPaise !== undefined && range.minPaise > range.maxPaise) {
     throw new ApiError(422, 'invalid_input', 'minPaise must not be above maxPaise');
   }
   return range;
