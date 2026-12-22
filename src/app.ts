@@ -8,6 +8,7 @@ import { orderRoutes } from './orders/routes.ts';
 import { productRoutes } from './products/routes.ts';
 import { refundRoutes } from './refunds/routes.ts';
 import { reportRoutes } from './reports/routes.ts';
+import { reviewRoutes } from './reviews/routes.ts';
 import { wishlistRoutes } from './wishlist/routes.ts';
 import { handleError, handleNotFound } from './shared/errors.ts';
 import type { AppEnv } from './shared/http.ts';
@@ -31,6 +32,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.route('/', accountRoutes(state));
   app.route('/', reportRoutes(state));
   app.route('/', wishlistRoutes(state));
+  app.route('/', reviewRoutes(state));
 
   app.notFound(handleNotFound);
   app.onError(handleError);
