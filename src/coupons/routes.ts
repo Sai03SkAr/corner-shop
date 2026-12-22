@@ -5,7 +5,7 @@ import { ApiError } from '../shared/errors.ts';
 import { readJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
 import { requireText } from '../shared/validate.ts';
-import { findCoupon, meetsMinimum } from './logic.ts';
+import { findCoupon, isExpired, meetsMinimum } from './logic.ts';
 
 export function couponRoutes(state: State): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
@@ -16,6 +16,9 @@ export function couponRoutes(state: State): Hono<AppEnv> {
     const coupon = findCoupon(requireText(body, 'code'));
     if (coupon === undefined) {
       throw new ApiError(404, 'coupon_not_found', 'Coupon not found');
+    }
+    if (isExpired(coupon, state.now)) {
+      throw new ApiError(409, 'coupon_expired', 'Coupon has expired');
     }
     const userId = c.get('user').id;
     if (!meetsMinimum(coupon, describeCart(state, userId).subtotalPaise)) {

@@ -31,6 +31,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 404 | `product_not_found` | `POST /cart/items` or `PUT /wishlist/:productId` names an unknown product |
 | 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
 | 409 | `coupon_minimum` | `POST /cart/coupon` names a coupon whose minimum subtotal the cart does not reach |
+| 409 | `coupon_expired` | `POST /cart/coupon` names a coupon past its expiry, or `POST /orders` has an expired coupon on the cart |
 | 409 | `out_of_stock` | Requested quantity exceeds stock |
 | 409 | `stock_limit` | `POST /admin/products/:id/restock` would take stock above 10000 |
 | 409 | `empty_cart` | `POST /orders` with an empty cart |
@@ -206,10 +207,11 @@ Auth: any user. Body `{ "quantity": integer }`. Sets the line to exactly `quanti
 
 ### POST /cart/coupon
 
-Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid_input`). Unknown code: `404 coupon_not_found`. Subtotal below the coupon's minimum: `409 coupon_minimum`, and any coupon already on the cart stays in place. Success: `200 Cart` with `coupon` set. Applying a coupon replaces any earlier one. The coupon stays on the cart while items change, and the discount is recomputed from the current subtotal:
+Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid_input`). Unknown code: `404 coupon_not_found`. Subtotal below the coupon's minimum: `409 coupon_minimum`, and any coupon already on the cart stays in place. Expired coupon: `409 coupon_expired`, likewise leaving the cart's coupon in place. Success: `200 Cart` with `coupon` set. Applying a coupon replaces any earlier one. The coupon stays on the cart while items change, and the discount is recomputed from the current subtotal:
 
 - `WELCOME10`: `discountPaise = floor(subtotalPaise * 10 / 100)`.
 - `FLAT200`: `discountPaise = 20000` while `subtotalPaise >= 100000`, otherwise `0`. If the cart drops below the minimum the coupon stays on the cart with `discountPaise` 0, and the discount returns when the cart rises again.
+- `NEWYEAR25`: `discountPaise = floor(subtotalPaise * 25 / 100)`. Valid up to and including `2027-01-05T23:59:59.999Z`; applying it later gives `409 coupon_expired`. If it expires while on the cart, `GET /cart` still shows the coupon but `discountPaise` is `0`.
 
 It may be applied to an empty cart only if the coupon has no minimum.
 
@@ -219,6 +221,7 @@ Auth: any user. Body is optional: `{ "note": string }`. Builds an order from the
 
 - `note`: trimmed and stored on the order. Absent, blank after trimming, or no body at all stores `null`. Longer than 200 characters after trimming, or not a string (including `null`): `422 invalid_input`, nothing is created and the cart is kept. Exactly 200 characters is allowed.
 - Empty cart: `409 empty_cart`.
+- Expired coupon on the cart: `409 coupon_expired`; nothing changes, no order is created and the cart is kept.
 - If any line exceeds current stock: `409 out_of_stock`; nothing changes and the cart is kept.
 - Success: `201 Order` with `status: "placed"`. Stock is reduced by each line's quantity, and the cart (including its coupon) is emptied.
 

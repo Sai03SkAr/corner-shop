@@ -12,7 +12,7 @@ export function getCart(state: State, userId: string): Cart {
 }
 
 export function describeCart(state: State, userId: string): Pricing {
-  return priceCart(state.products, getCart(state, userId));
+  return priceCart(state.products, getCart(state, userId), state.now);
 }
 
 export function addItem(state: State, userId: string, productId: string, quantity: number): void {
