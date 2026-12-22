@@ -1,4 +1,4 @@
-import { notFoundError } from '../shared/errors.ts';
+import { ApiError, notFoundError } from '../shared/errors.ts';
 import type { Product, State } from '../shared/state.ts';
 
 export function listProducts(state: State): Product[] {
@@ -35,5 +35,20 @@ export function setProductPrice(state: State, id: string, pricePaise: number): P
     throw notFoundError('Product not found');
   }
   product.pricePaise = pricePaise;
+  return { ...product };
+}
+
+const MAX_STOCK = 10_000;
+
+// A restock that would pass MAX_STOCK is refused whole: the stock is left unchanged.
+export function restockProduct(state: State, id: string, quantity: number): Product {
+  const product = state.products.get(id);
+  if (product === undefined) {
+    throw notFoundError('Product not found');
+  }
+  if (product.stock + quantity > MAX_STOCK) {
+    throw new ApiError(409, 'stock_limit', `Stock cannot exceed ${MAX_STOCK}`);
+  }
+  product.stock += quantity;
   return { ...product };
 }
