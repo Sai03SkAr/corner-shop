@@ -60,6 +60,70 @@ describe('coupons', () => {
     expect(res.status).toBe(401);
   });
 
+  it('takes 20000 paise off FLAT200 when the subtotal is at least 100000', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-tea', 2);
+    await addToCart(app, alice, 'p-lamp', 1);
+    const res = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'FLAT200' } });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ subtotalPaise: 179900, discountPaise: 20000, totalPaise: 159900, coupon: 'FLAT200' });
+  });
+
+  it('qualifies FLAT200 at exactly 100000 paise', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-tea', 4);
+    const res = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'FLAT200' } });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ subtotalPaise: 100000, discountPaise: 20000, totalPaise: 80000 });
+  });
+
+  it('answers 409 coupon_minimum for FLAT200 below the minimum and does not apply it', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-tea', 3);
+    const res = await call<ErrorBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'FLAT200' } });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('coupon_minimum');
+    const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+    expect(cart.body.coupon).toBeNull();
+  });
+
+  it('keeps the earlier coupon when FLAT200 is refused for the minimum', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-tea', 3);
+    await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+    const refused = await call<ErrorBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'FLAT200' } });
+    expect(refused.status).toBe(409);
+    const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+    expect(cart.body).toMatchObject({ coupon: 'WELCOME10', discountPaise: 7500 });
+  });
+
+  it('zeroes FLAT200 below the minimum and restores it when the cart rises again', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-tea', 4);
+    await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'FLAT200' } });
+    const dropped = await call<CartBody>(app, 'PATCH', '/cart/items/p-tea', { token: alice, body: { quantity: 3 } });
+    expect(dropped.body).toMatchObject({ coupon: 'FLAT200', discountPaise: 0, totalPaise: 75000 });
+    const restored = await call<CartBody>(app, 'PATCH', '/cart/items/p-tea', { token: alice, body: { quantity: 4 } });
+    expect(restored.body).toMatchObject({ coupon: 'FLAT200', discountPaise: 20000, totalPaise: 80000 });
+  });
+
+  it('keeps WELCOME10 working without a minimum', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-pen', 1);
+    const res = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ subtotalPaise: 2000, discountPaise: 200, totalPaise: 1800 });
+  });
+
+  it('applies FLAT200 minimum and amount in discountFor', () => {
+    const coupon = findCoupon('FLAT200');
+    expect(coupon).toBeDefined();
+    if (coupon !== undefined) {
+      expect(discountFor(coupon, 99999)).toBe(0);
+      expect(discountFor(coupon, 100000)).toBe(20000);
+    }
+  });
+
   it('only discounts the cart of the customer who applied it', async () => {
     const app = createApp();
     await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });

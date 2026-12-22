@@ -28,6 +28,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 404 | `not_found` | Unknown route or resource, or a resource owned by another customer |
 | 404 | `product_not_found` | `POST /cart/items` names an unknown product |
 | 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
+| 409 | `coupon_minimum` | `POST /cart/coupon` names a coupon whose minimum subtotal the cart does not reach |
 | 409 | `out_of_stock` | Requested quantity exceeds stock |
 | 409 | `empty_cart` | `POST /orders` with an empty cart |
 | 409 | `already_refunded` | Refunding an order that is not `placed` |
@@ -64,7 +65,10 @@ Products (in this listing order):
 
 Users: `alice` (Alice, alice@example.com, customer), `bob` (Bob, bob@example.com, customer), `admin` (Admin, admin@example.com, admin).
 
-Coupons: `WELCOME10`, 10% off the subtotal, rounded down to a whole paise. Codes are case-sensitive.
+Coupons (codes are case-sensitive):
+
+- `WELCOME10`: 10% off the subtotal, rounded down to a whole paise. No minimum.
+- `FLAT200`: 20000 paise off. Needs a subtotal of at least 100000 paise; exactly 100000 qualifies.
 
 Carts start empty. The first order id is `o-1`.
 
@@ -124,7 +128,12 @@ Auth: any user. Body `{ "quantity": integer }`. Sets the line to exactly `quanti
 
 ### POST /cart/coupon
 
-Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid_input`). Unknown code: `404 coupon_not_found`. Success: `200 Cart` with `coupon` set. Applying a coupon replaces any earlier one. The coupon stays on the cart while items change, and the discount is recomputed from the current subtotal: `discountPaise = floor(subtotalPaise * 10 / 100)`. It may be applied to an empty cart.
+Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid_input`). Unknown code: `404 coupon_not_found`. Subtotal below the coupon's minimum: `409 coupon_minimum`, and any coupon already on the cart stays in place. Success: `200 Cart` with `coupon` set. Applying a coupon replaces any earlier one. The coupon stays on the cart while items change, and the discount is recomputed from the current subtotal:
+
+- `WELCOME10`: `discountPaise = floor(subtotalPaise * 10 / 100)`.
+- `FLAT200`: `discountPaise = 20000` while `subtotalPaise >= 100000`, otherwise `0`. If the cart drops below the minimum the coupon stays on the cart with `discountPaise` 0, and the discount returns when the cart rises again.
+
+It may be applied to an empty cart only if the coupon has no minimum.
 
 ### POST /orders
 
