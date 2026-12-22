@@ -267,6 +267,16 @@ Auth: any user, with the same visibility as `GET /orders/:id` (own order, or adm
 
 A cancelled order cannot be refunded: `POST /orders/:id/refund` answers `409 not_cancellable`.
 
+### POST /orders/:id/reorder
+
+Auth: any user. Adds the lines of one of the caller's own past orders to the caller's cart. Body not read. `200 { "added": [productId, ...], "skipped": [productId, ...], "cart": Cart }`.
+
+- Each line is added with its order quantity. A quantity is added to a line already in the cart, as `POST /cart/items` does.
+- A line is skipped whole when the resulting cart line would be above the product's current stock or above 50. The other lines are still added.
+- `added` and `skipped` follow the order's line order. Current prices are used, not the prices the order was placed at.
+- A product no longer in the shop is skipped.
+- Only the customer who placed the order may reorder it. Anyone else, admins included, or an unknown id: `404 not_found`, and the cart is unchanged.
+
 ### GET /account
 
 Auth: any user. `200 { id, role, name, email }`.
