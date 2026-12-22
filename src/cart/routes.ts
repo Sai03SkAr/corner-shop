@@ -3,7 +3,7 @@ import { authenticate } from '../shared/auth.ts';
 import { readJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
 import { requireInteger, requireText } from '../shared/validate.ts';
-import { addItem, describeCart, removeItem, setQuantity } from './logic.ts';
+import { addItem, clearCart, describeCart, removeItem, setQuantity } from './logic.ts';
 
 export const MAX_ADD_QUANTITY = 50;
 export const MAX_LINE_QUANTITY = 50;
@@ -20,6 +20,12 @@ export function cartRoutes(state: State): Hono<AppEnv> {
     const quantity = requireInteger(body, 'quantity', 1, MAX_ADD_QUANTITY);
     const userId = c.get('user').id;
     addItem(state, userId, productId, quantity);
+    return c.json(describeCart(state, userId));
+  });
+
+  router.delete('/cart', auth, (c) => {
+    const userId = c.get('user').id;
+    clearCart(state, userId);
     return c.json(describeCart(state, userId));
   });
 

@@ -42,6 +42,12 @@ export function removeItem(state: State, userId: string, productId: string): voi
   cart.items.splice(index, 1);
 }
 
+export function clearCart(state: State, userId: string): void {
+  const cart = getCart(state, userId);
+  cart.items.splice(0);
+  cart.coupon = null;
+}
+
 export function setQuantity(state: State, userId: string, productId: string, quantity: number): void {
   const cart = getCart(state, userId);
   const item = cart.items.find((line) => line.productId === productId);
