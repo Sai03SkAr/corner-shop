@@ -26,6 +26,7 @@ export interface OrderBody {
   discountPaise: number;
   totalPaise: number;
   createdAt: string;
+  note: string | null;
 }
 
 export interface CartBody {
