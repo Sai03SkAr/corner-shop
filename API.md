@@ -251,6 +251,14 @@ Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthentic
 - Optional query `threshold`, e.g. `GET /admin/reports/low-stock?threshold=20`: an integer from 0 to 1000 inclusive. Without it the threshold is `10`. Any other value (empty, negative, decimal, non-numeric, above 1000): `422 invalid_input`. The role check runs first, so a customer gets `403` whatever the query.
 - Products are ordered by stock, lowest first; equal stock is ordered by product id, A to Z.
 
+### GET /admin/reports/top-products
+
+Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthenticated`). `200 { "products": [{ "productId", "name", "units" }, ...] }`, most units sold first.
+
+- Units are summed over the lines of orders whose status is `placed`. Refunded and cancelled orders do not count.
+- Equal units are ordered by product id, A to Z. Products with no units sold are left out.
+- Optional query `limit`, e.g. `GET /admin/reports/top-products?limit=5`: an integer from 1 to 20 inclusive. Without it the limit is `3`. Any other value (empty, zero, negative, decimal, non-numeric, above 20): `422 invalid_input`. The role check runs first, so a customer gets `403` whatever the query.
+
 ### GET /wishlist
 
 Auth: any user. `200 { "productIds": [string, ...] }` containing only the caller's saved product ids, in the order they were first saved. A user with none gets an empty list.

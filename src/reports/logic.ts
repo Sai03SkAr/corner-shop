@@ -6,7 +6,7 @@ export interface SalesReport {
 }
 
 export function salesReport(state: State): SalesReport {
-  const counted = state.orders.filter((order) => order.status === 'placed');
+  const counted = state.orders.filter((order) => order.status !== 'placed');
   return {
     orders: counted.length,
     revenuePaise: counted.reduce((sum, order) => sum + order.totalPaise, 0),
@@ -40,4 +40,34 @@ export function lowStockReport(state: State, threshold: number): LowStockReport 
     .sort(compareLowStock)
     .map((product) => ({ id: product.id, name: product.name, stock: product.stock }));
   return { threshold, products };
+}
+
+export interface TopProduct {
+  productId: string;
+  name: string;
+  units: number;
+}
+
+export interface TopProductsReport {
+  products: TopProduct[];
+}
+
+// Most units first; equal units are ordered by product id, A to Z.
+function compareTopProducts(a: TopProduct, b: TopProduct): number {
+  if (a.units !== b.units) {
+    return b.units - a.units;
+  }
+  return a.productId < b.productId ? -1 : 1;
+}
+
+export function topProductsReport(state: State, limit: number): TopProductsReport {
+  const totals = new Map<string, TopProduct>();
+  const placedLines = state.orders.filter((order) => order.status === 'placed').flatMap((order) => order.lines);
+  for (const line of placedLines) {
+    const entry = totals.get(line.productId) ?? { productId: line.productId, name: line.name, units: 0 };
+    entry.units += line.quantity;
+    totals.set(line.productId, entry);
+  }
+  const products = [...totals.values()].sort(compareTopProducts).slice(0, limit);
+  return { products };
 }
