@@ -113,6 +113,15 @@ Adding to a cart never changes product stock.
 
 Auth: any user. Removes the line. `200 Cart`. If the product is not in the cart: `404 not_found`.
 
+### PATCH /cart/items/:productId
+
+Auth: any user. Body `{ "quantity": integer }`. Sets the line to exactly `quantity`, rather than adding to it.
+
+- `quantity`: integer from 0 to 50 inclusive, otherwise `422 invalid_input`. `0` removes the line.
+- Product not in the cart: `404 not_found`, even when the product exists in the shop.
+- Quantity above the product's stock: `409 out_of_stock` and the cart is unchanged. Exactly the stock is allowed.
+- Success: `200 Cart`.
+
 ### POST /cart/coupon
 
 Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid_input`). Unknown code: `404 coupon_not_found`. Success: `200 Cart` with `coupon` set. Applying a coupon replaces any earlier one. The coupon stays on the cart while items change, and the discount is recomputed from the current subtotal: `discountPaise = floor(subtotalPaise * 10 / 100)`. It may be applied to an empty cart.
