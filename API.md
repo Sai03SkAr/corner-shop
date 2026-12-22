@@ -9,6 +9,7 @@ A small online-shop API. All state is in memory; every process start (and every 
 - Money is always an integer number of paise, in fields ending `Paise`. The server computes all prices, totals and discounts; any money field sent by a client is ignored.
 - Timestamps are ISO 8601 UTC strings (`2026-01-02T03:04:05.000Z`).
 - Request bodies larger than 10 000 characters are refused with `413 payload_too_large`.
+- Money fields sent by a client are ignored, except `pricePaise` on the admin price route `PATCH /admin/products/:id/price`.
 
 ### Errors
 
@@ -109,6 +110,15 @@ Optional query `sort`, e.g. `GET /products?sort=price_asc`:
 ### GET /products/:id
 
 Public. `200 Product`. Unknown id: `404 not_found`.
+
+### PATCH /admin/products/:id/price
+
+Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthenticated`). Body `{ "pricePaise": integer }` sets the product's price and answers `200 Product` with the new price.
+
+- `pricePaise`: integer from 1 to 10000000 inclusive, otherwise `422 invalid_input`. Strings, decimals, `null` and a missing field are rejected.
+- Unknown product: `404 not_found`. The body is checked first, so an invalid body on an unknown product gives `422`.
+- Carts show the new price straight away, since carts are priced from current product prices.
+- Orders already placed keep the price they were placed at.
 
 ### GET /cart
 

@@ -1,3 +1,4 @@
+import { notFoundError } from '../shared/errors.ts';
 import type { Product, State } from '../shared/state.ts';
 
 export function listProducts(state: State): Product[] {
@@ -19,4 +20,14 @@ export function sortByPrice(products: Product[], order: PriceSort): Product[] {
 export function findProduct(state: State, id: string): Product | undefined {
   const product = state.products.get(id);
   return product === undefined ? undefined : { ...product };
+}
+
+// Carts are priced from current product prices; placed orders copied their prices and keep them.
+export function setProductPrice(state: State, id: string, pricePaise: number): Product {
+  const product = state.products.get(id);
+  if (product === undefined) {
+    throw notFoundError('Product not found');
+  }
+  product.pricePaise = pricePaise;
+  return { ...product };
 }
