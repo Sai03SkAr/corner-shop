@@ -1,0 +1,45 @@
+import { getCart } from '../cart/logic.ts';
+import { priceCart } from '../pricing/logic.ts';
+import { ApiError, notFoundError } from '../shared/errors.ts';
+import type { Order, State, User } from '../shared/state.ts';
+import { canFulfil, reserve } from '../stock/logic.ts';
+
+export function createOrder(state: State, customerId: string): Order {
+  const cart = getCart(state, customerId);
+  if (cart.items.length === 0) {
+    throw new ApiError(409, 'empty_cart', 'Cart is empty');
+  }
+  const priced = priceCart(state.products, cart);
+  if (!canFulfil(state.products, priced.lines)) {
+    throw new ApiError(409, 'out_of_stock', 'Not enough stock for this order');
+  }
+  reserve(state.products, priced.lines);
+  const number = state.nextOrderNumber;
+  state.nextOrderNumber = number + 1;
+  const order: Order = {
+    id: `o-${number}`,
+    customer: customerId,
+    status: 'placed',
+    lines: priced.lines,
+    subtotalPaise: priced.subtotalPaise,
+    discountPaise: priced.discountPaise,
+    totalPaise: priced.totalPaise,
+    createdAt: state.now().toISOString(),
+  };
+  state.orders.push(order);
+  state.carts.delete(customerId);
+  return order;
+}
+
+export function listOrders(state: State, customerId: string): Order[] {
+  return state.orders.filter((order) => order.customer === customerId);
+}
+
+// Another customer's order is reported as missing so its existence never leaks.
+export function findVisibleOrder(state: State, user: User, id: string): Order {
+  const order = state.orders.find((candidate) => candidate.id === id);
+  if (order === undefined || (order.customer !== user.id && user.role !== 'admin')) {
+    throw notFoundError('Order not found');
+  }
+  return order;
+}

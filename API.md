@@ -1,0 +1,145 @@
+# corner-shop HTTP API
+
+A small online-shop API. All state is in memory; every process start (and every `createApp()` call) begins from the same seed data.
+
+## Conventions
+
+- Requests with a body use JSON (`Content-Type: application/json`). The body must be a JSON **object**; unknown fields are ignored.
+- Responses are JSON. Success status is `200` unless stated otherwise.
+- Money is always an integer number of paise, in fields ending `Paise`. The server computes all prices, totals and discounts; any money field sent by a client is ignored.
+- Timestamps are ISO 8601 UTC strings (`2026-01-02T03:04:05.000Z`).
+- Request bodies larger than 10 000 characters are refused with `413 payload_too_large`.
+
+### Errors
+
+Every error has this shape, with `code` in snake_case:
+
+```json
+{ "error": { "code": "not_found", "message": "Order not found" } }
+```
+
+The `message` is human text and may change; tests should rely on the status and `code`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `bad_json` | Body is not parseable JSON |
+| 401 | `unauthenticated` | Missing, malformed or unknown bearer token |
+| 403 | `forbidden` | Authenticated but the role is not allowed |
+| 404 | `not_found` | Unknown route or resource, or a resource owned by another customer |
+| 404 | `product_not_found` | `POST /cart/items` names an unknown product |
+| 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
+| 409 | `out_of_stock` | Requested quantity exceeds stock |
+| 409 | `empty_cart` | `POST /orders` with an empty cart |
+| 409 | `already_refunded` | Refunding an order that is not `placed` |
+| 413 | `payload_too_large` | Body over 10 000 characters |
+| 422 | `invalid_input` | Body is not an object, or a field fails its rule |
+| 500 | `internal_error` | Unexpected failure; the message never carries details |
+
+Order of checks: authentication (401), then role (403), then body parsing (413, 400, 422), then resource lookup and business rules (404, 409).
+
+## Authentication
+
+Send `Authorization: Bearer <token>`. The scheme name is case-insensitive; exactly one space separates it from the token.
+
+| Token | User id | Role |
+| --- | --- | --- |
+| `token-alice` | `alice` | customer |
+| `token-bob` | `bob` | customer |
+| `token-admin` | `admin` | admin |
+
+A customer can only see or change their own cart and orders. Another customer's order answers `404 not_found`, exactly like a missing one. Admins may read and refund any order.
+
+## Seed data
+
+Products (in this listing order):
+
+| id | name | category | pricePaise | stock |
+| --- | --- | --- | --- | --- |
+| `p-tea` | Assam Tea | grocery | 25000 | 40 |
+| `p-rice` | Basmati Rice | grocery | 18000 | 25 |
+| `p-soap` | Neem Soap | home | 4500 | 100 |
+| `p-lamp` | Desk Lamp | home | 129900 | 5 |
+| `p-book` | Notebook | stationery | 9900 | 60 |
+| `p-pen` | Gel Pen | stationery | 2000 | 200 |
+
+Users: `alice` (Alice, alice@example.com, customer), `bob` (Bob, bob@example.com, customer), `admin` (Admin, admin@example.com, admin).
+
+Coupons: `WELCOME10`, 10% off the subtotal, rounded down to a whole paise. Codes are case-sensitive.
+
+Carts start empty. The first order id is `o-1`.
+
+## Objects
+
+**Product**: `{ id, name, category, pricePaise, stock }`.
+
+**Cart**: `{ lines, subtotalPaise, discountPaise, totalPaise, coupon }` where each line is `{ productId, name, quantity, unitPaise, linePaise }` in the order the products were first added, and `coupon` is the applied code or `null`. `linePaise = unitPaise * quantity`, `subtotalPaise` is the sum of lines, `totalPaise = subtotalPaise - discountPaise`.
+
+**Order**: `{ id, customer, status, lines, subtotalPaise, discountPaise, totalPaise, createdAt }`. `status` is `placed` or `refunded`. `customer` is the user id. Lines are the same shape as cart lines.
+
+## Routes
+
+### GET /products
+
+Public. `200 { "products": [Product, ...] }` in seed order, with current stock.
+
+### GET /products/:id
+
+Public. `200 Product`. Unknown id: `404 not_found`.
+
+### GET /cart
+
+Auth: any user. `200 Cart`.
+
+### POST /cart/items
+
+Auth: any user. Body `{ "productId": string, "quantity": integer }`.
+
+- `productId`: string, 1 to 64 characters, otherwise `422 invalid_input`.
+- `quantity`: integer from 1 to 50 inclusive, otherwise `422 invalid_input`. Decimals such as `1.5`, strings and `null` are rejected.
+- Unknown product: `404 product_not_found`.
+- Quantity is added to an existing line for the same product. If the resulting line quantity would exceed the product's stock: `409 out_of_stock` and the cart is unchanged. Exactly the stock is allowed.
+- Success: `200 Cart`.
+
+Adding to a cart never changes product stock.
+
+### DELETE /cart/items/:productId
+
+Auth: any user. Removes the line. `200 Cart`. If the product is not in the cart: `404 not_found`.
+
+### POST /cart/coupon
+
+Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid_input`). Unknown code: `404 coupon_not_found`. Success: `200 Cart` with `coupon` set. Applying a coupon replaces any earlier one. The coupon stays on the cart while items change, and the discount is recomputed from the current subtotal: `discountPaise = floor(subtotalPaise * 10 / 100)`. It may be applied to an empty cart.
+
+### POST /orders
+
+Auth: any user. No body needed. Builds an order from the caller's cart using current server prices and the applied coupon.
+
+- Empty cart: `409 empty_cart`.
+- If any line exceeds current stock: `409 out_of_stock`; nothing changes and the cart is kept.
+- Success: `201 Order` with `status: "placed"`. Stock is reduced by each line's quantity, and the cart (including its coupon) is emptied.
+
+Order ids are `o-1`, `o-2`, ... across all customers, in creation order.
+
+### GET /orders
+
+Auth: any user. `200 { "orders": [Order, ...] }` containing only the caller's orders (admins included), oldest first.
+
+### GET /orders/:id
+
+Auth: any user. The caller's own order, or any order for an admin: `200 Order`. Otherwise (unknown id, or another customer's order): `404 not_found`.
+
+### POST /orders/:id/refund
+
+Auth: any user, with the same visibility as `GET /orders/:id` (own order, or admin for any). Fully refunds a `placed` order: stock is restored for every line, `status` becomes `refunded`, and the response is `200 Order`. An order that is already `refunded`: `409 already_refunded` (stock is not restored again). Invisible or unknown order: `404 not_found`.
+
+### GET /account
+
+Auth: any user. `200 { id, role, name, email }`.
+
+### GET /admin/reports/sales
+
+Auth: admin only (customers get `403 forbidden`). `200 { "orders": integer, "revenuePaise": integer }`, counting orders whose status is not `refunded` and summing their `totalPaise`.
+
+## Unknown routes
+
+Any other path or method combination answers `404 not_found` in the standard error shape.
