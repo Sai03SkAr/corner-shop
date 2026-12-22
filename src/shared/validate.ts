@@ -23,6 +23,16 @@ export function requireTrimmedText(body: Record<string, unknown>, field: string,
   return trimmed;
 }
 
+const PINCODE_PATTERN = /^[1-9]\d{5}$/;
+
+export function requirePincode(body: Record<string, unknown>, field: string): string {
+  const value = body[field];
+  if (typeof value !== 'string' || !PINCODE_PATTERN.test(value)) {
+    throw invalid(field, 'must be a string of 6 digits that does not start with 0');
+  }
+  return value;
+}
+
 export function requireInteger(body: Record<string, unknown>, field: string, min: number, max: number): number {
   const value = body[field];
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {

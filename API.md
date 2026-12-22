@@ -34,6 +34,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 409 | `already_refunded` | Refunding an order that is already `refunded` |
 | 409 | `not_cancellable` | Cancelling an order that is not `placed` (whatever its age), or refunding a `cancelled` order |
 | 409 | `cancel_window_closed` | Cancelling a `placed` order more than 30 minutes after its `createdAt` |
+| 409 | `address_limit` | `POST /account/addresses` when the caller already has 5 addresses |
 | 413 | `payload_too_large` | Body over 10 000 characters |
 | 422 | `invalid_input` | Body is not an object, or a field fails its rule |
 | 500 | `internal_error` | Unexpected failure; the message never carries details |
@@ -81,6 +82,8 @@ Carts start empty. The first order id is `o-1`.
 **Cart**: `{ lines, subtotalPaise, discountPaise, totalPaise, coupon }` where each line is `{ productId, name, quantity, unitPaise, linePaise }` in the order the products were first added, and `coupon` is the applied code or `null`. `linePaise = unitPaise * quantity`, `subtotalPaise` is the sum of lines, `totalPaise = subtotalPaise - discountPaise`.
 
 **Order**: `{ id, customer, status, lines, subtotalPaise, discountPaise, totalPaise, createdAt }`. `status` is `placed`, `refunded` or `cancelled`. `customer` is the user id. Lines are the same shape as cart lines.
+
+**Address**: `{ id, label, line1, city, pincode }`. Addresses belong to one customer and are never shown to anyone else.
 
 ## Routes
 
@@ -189,6 +192,24 @@ Auth: any user. Body `{ "name": "..." }` changes the caller's own display name a
 - Only `name` is read: `id`, `role` and `email` in the body are ignored.
 - Afterwards `GET /account` shows the new name; other users are unaffected.
 - No token gives `401 unauthenticated`.
+
+### GET /account/addresses
+
+Auth: any user. `200 { "addresses": [Address, ...] }` containing only the caller's addresses, oldest first. A user with none gets an empty list.
+
+### POST /account/addresses
+
+Auth: any user. Body `{ "label", "line1", "city", "pincode" }`.
+
+- `label`: 1 to 20 characters after trimming. `line1`: 1 to 100. `city`: 1 to 50. The trimmed values are saved.
+- `pincode`: a string of exactly 6 digits that does not start with 0. It is not trimmed.
+- Any field that fails its rule: `422 invalid_input`, nothing saved.
+- A user can have at most 5 addresses. A sixth: `409 address_limit`, nothing saved. The field checks run first, so an invalid body on a full list gives `422`.
+- Success: `201 Address`. Ids are `a-1`, `a-2`, ... across all users, in creation order.
+
+### DELETE /account/addresses/:id
+
+Auth: any user. Removes the caller's own address: `204` with no body. An unknown id, or another user's address: `404 not_found`, nothing changes. Ids are never reused, and a deleted address frees a slot toward the limit.
 
 ### GET /admin/reports/sales
 
