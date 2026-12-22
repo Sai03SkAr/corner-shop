@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { discountFor, findCoupon } from '../src/coupons/logic.ts';
-import { addToCart, call, type CartBody, type ErrorBody } from './support.ts';
+import { addToCart, call, type App, type CartBody, type ErrorBody, type OrderBody } from './support.ts';
 
 const alice = 'token-alice';
+const lastValidInstant = new Date('2027-01-05T23:59:59.999Z');
+const firstExpiredInstant = new Date('2027-01-06T00:00:00.000Z');
+
+function appWithClock(start: Date): { app: App; setNow: (next: Date) => void } {
+  let current = start;
+  const app = createApp({ now: () => current });
+  return {
+    app,
+    setNow: (next) => {
+      current = next;
+    },
+  };
+}
 
 describe('coupons', () => {
   it('applies WELCOME10 as ten percent off the subtotal', async () => {
@@ -129,5 +142,73 @@ describe('coupons', () => {
     await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
     const res = await call<CartBody>(app, 'GET', '/cart', { token: 'token-bob' });
     expect(res.body.coupon).toBeNull();
+  });
+
+  describe('NEWYEAR25', () => {
+    it('takes 25% off the subtotal, rounded down to a whole paise', () => {
+      const coupon = findCoupon('NEWYEAR25');
+      expect(coupon).toBeDefined();
+      if (coupon !== undefined) {
+        expect(discountFor(coupon, 1999)).toBe(499);
+        expect(discountFor(coupon, 52000)).toBe(13000);
+      }
+    });
+
+    it('applies up to and including 2027-01-05T23:59:59.999Z', async () => {
+      const { app } = appWithClock(lastValidInstant);
+      await addToCart(app, alice, 'p-tea', 2);
+      const res = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'NEWYEAR25' } });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ subtotalPaise: 50000, discountPaise: 12500, totalPaise: 37500, coupon: 'NEWYEAR25' });
+    });
+
+    it('answers 409 coupon_expired when applied later and keeps the coupon already on the cart', async () => {
+      const { app, setNow } = appWithClock(lastValidInstant);
+      await addToCart(app, alice, 'p-tea', 2);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      setNow(firstExpiredInstant);
+      const res = await call<ErrorBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'NEWYEAR25' } });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('coupon_expired');
+      const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+      expect(cart.body).toMatchObject({ coupon: 'WELCOME10', discountPaise: 5000 });
+    });
+
+    it('keeps NEWYEAR25 on the cart after expiry with discountPaise 0', async () => {
+      const { app, setNow } = appWithClock(lastValidInstant);
+      await addToCart(app, alice, 'p-tea', 2);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'NEWYEAR25' } });
+      setNow(firstExpiredInstant);
+      const res = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+      expect(res.body).toMatchObject({ subtotalPaise: 50000, discountPaise: 0, totalPaise: 50000, coupon: 'NEWYEAR25' });
+    });
+
+    it('answers 409 coupon_expired at checkout, creating no order and keeping cart and stock', async () => {
+      const { app, setNow } = appWithClock(lastValidInstant);
+      await addToCart(app, alice, 'p-tea', 2);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'NEWYEAR25' } });
+      setNow(firstExpiredInstant);
+      const res = await call<ErrorBody>(app, 'POST', '/orders', { token: alice });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('coupon_expired');
+      const orders = await call<{ orders: OrderBody[] }>(app, 'GET', '/orders', { token: alice });
+      expect(orders.body.orders).toEqual([]);
+      const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+      expect(cart.body).toMatchObject({ coupon: 'NEWYEAR25' });
+      expect(cart.body.lines).toHaveLength(1);
+      const product = await call<{ stock: number }>(app, 'GET', '/products/p-tea');
+      expect(product.body.stock).toBe(41);
+    });
+
+    it('leaves other coupons working after NEWYEAR25 has expired', async () => {
+      const { app } = appWithClock(firstExpiredInstant);
+      await addToCart(app, alice, 'p-tea', 4);
+      const welcome = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      expect(welcome.status).toBe(200);
+      expect(welcome.body).toMatchObject({ discountPaise: 10000, coupon: 'WELCOME10' });
+      const flat = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'FLAT200' } });
+      expect(flat.status).toBe(200);
+      expect(flat.body).toMatchObject({ discountPaise: 20000, coupon: 'FLAT200' });
+    });
   });
 });

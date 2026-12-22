@@ -1,4 +1,5 @@
 import { getCart } from '../cart/logic.ts';
+import { isCouponExpired } from '../coupons/logic.ts';
 import { priceCart } from '../pricing/logic.ts';
 import { ApiError, notFoundError } from '../shared/errors.ts';
 import type { Order, State, User } from '../shared/state.ts';
@@ -9,7 +10,10 @@ export function createOrder(state: State, customerId: string, note: string | nul
   if (cart.items.length === 0) {
     throw new ApiError(409, 'empty_cart', 'Cart is empty');
   }
-  const priced = priceCart(state.products, cart);
+  if (isCouponExpired(cart.coupon, state.now)) {
+    throw new ApiError(409, 'coupon_expired', 'The coupon on the cart has expired');
+  }
+  const priced = priceCart(state.products, cart, state.now);
   if (!canFulfil(state.products, priced.lines)) {
     throw new ApiError(409, 'out_of_stock', 'Not enough stock for this order');
   }

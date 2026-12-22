@@ -1,4 +1,4 @@
-import { discountFor, findCoupon } from '../coupons/logic.ts';
+import { discountFor, findCoupon, isExpired, type Clock } from '../coupons/logic.ts';
 import type { Cart, OrderLine, Product } from '../shared/state.ts';
 
 export interface Pricing {
@@ -10,7 +10,7 @@ export interface Pricing {
 }
 
 // Every amount is derived from server-side product prices; the client never supplies money.
-export function priceCart(products: ReadonlyMap<string, Product>, cart: Cart): Pricing {
+export function priceCart(products: ReadonlyMap<string, Product>, cart: Cart, now: Clock): Pricing {
   const lines = cart.items.flatMap((item): OrderLine[] => {
     const product = products.get(item.productId);
     if (product === undefined) {
@@ -28,7 +28,8 @@ export function priceCart(products: ReadonlyMap<string, Product>, cart: Cart): P
   });
   const subtotalPaise = lines.reduce((sum, line) => sum + line.linePaise, 0);
   const coupon = cart.coupon === null ? undefined : findCoupon(cart.coupon);
-  const discountPaise = coupon === undefined ? 0 : discountFor(coupon, subtotalPaise);
+  // An expired coupon stays on the cart but gives no discount.
+  const discountPaise = coupon === undefined || isExpired(coupon, now) ? 0 : discountFor(coupon, subtotalPaise);
   return {
     lines,
     subtotalPaise,
