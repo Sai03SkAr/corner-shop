@@ -27,7 +27,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 401 | `unauthenticated` | Missing, malformed or unknown bearer token |
 | 403 | `forbidden` | Authenticated but the role is not allowed |
 | 404 | `not_found` | Unknown route or resource, or a resource owned by another customer |
-| 404 | `product_not_found` | `POST /cart/items` names an unknown product |
+| 404 | `product_not_found` | `POST /cart/items` or `PUT /wishlist/:productId` names an unknown product |
 | 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
 | 409 | `coupon_minimum` | `POST /cart/coupon` names a coupon whose minimum subtotal the cart does not reach |
 | 409 | `out_of_stock` | Requested quantity exceeds stock |
@@ -250,6 +250,24 @@ Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthentic
 
 - Optional query `threshold`, e.g. `GET /admin/reports/low-stock?threshold=20`: an integer from 0 to 1000 inclusive. Without it the threshold is `10`. Any other value (empty, negative, decimal, non-numeric, above 1000): `422 invalid_input`. The role check runs first, so a customer gets `403` whatever the query.
 - Products are ordered by stock, lowest first; equal stock is ordered by product id, A to Z.
+
+### GET /wishlist
+
+Auth: any user. `200 { "productIds": [string, ...] }` containing only the caller's saved product ids, in the order they were first saved. A user with none gets an empty list.
+
+### PUT /wishlist/:productId
+
+Auth: any user. Saves the product to the caller's wishlist and answers `200 { "productIds": [...] }` with the updated list.
+
+- Saving a product that is already saved changes nothing and still answers `200`.
+- Unknown product: `404 product_not_found`, nothing changes.
+- No body is read.
+
+### DELETE /wishlist/:productId
+
+Auth: any user. Removes the product from the caller's wishlist and answers `200 { "productIds": [...] }` with the remaining list.
+
+- A product that is not saved (including an unknown product id) answers `200` with the unchanged list.
 
 ## Unknown routes
 
