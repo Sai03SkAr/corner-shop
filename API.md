@@ -278,6 +278,9 @@ Auth: any user. Removes the caller's own address: `204` with no body. An unknown
 
 Auth: admin only (customers get `403 forbidden`). `200 { "orders": integer, "revenuePaise": integer }`, counting orders whose status is `placed` (refunded and cancelled orders are left out) and summing their `totalPaise`.
 
+- Optional query `from` and `to`, e.g. `GET /admin/reports/sales?from=2026-01-01&to=2026-01-31`: each is a date in the form `YYYY-MM-DD` that must be a real calendar date (`2026-02-30` and `2026-1-5` are not). Only orders created on those UTC days are counted, and both the `from` day and the `to` day are included in full. Either may be used alone. Without them every day is counted.
+- An invalid date, or `from` later than `to` (the same day is allowed): `422 invalid_input`. The role check runs first, so a customer gets `403` whatever the query.
+
 ### GET /admin/reports/low-stock
 
 Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthenticated`). `200 { "threshold": integer, "products": [{ "id", "name", "stock" }, ...] }`, listing products whose `stock` is less than or equal to the threshold.

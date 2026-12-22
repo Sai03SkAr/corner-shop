@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
-import { call, placeOrder, type ErrorBody } from './support.ts';
+import { call, placeOrder, type App, type ErrorBody } from './support.ts';
 
 interface SalesBody {
   orders: number;
@@ -14,7 +14,7 @@ describe('sales report', () => {
     expect(res.body).toEqual({ orders: 0, revenuePaise: 0 });
   });
 
-  it.skip('counts non-refunded orders only', async () => {
+  it('counts non-refunded orders only', async () => {
     const app = createApp();
     await placeOrder(app, 'token-alice', 'p-tea', 1);
     const refunded = await placeOrder(app, 'token-bob', 'p-lamp', 1);
@@ -24,7 +24,7 @@ describe('sales report', () => {
     expect(res.body).toEqual({ orders: 2, revenuePaise: 29000 });
   });
 
-  it.skip('leaves cancelled orders out of the count and revenue', async () => {
+  it('leaves cancelled orders out of the count and revenue', async () => {
     const app = createApp();
     await placeOrder(app, 'token-alice', 'p-tea', 1);
     const cancelled = await placeOrder(app, 'token-bob', 'p-lamp', 1);
@@ -42,6 +42,91 @@ describe('sales report', () => {
   it('answers 401 without a token', async () => {
     const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/sales');
     expect(res.status).toBe(401);
+  });
+
+  describe('date range', () => {
+    // Orders are placed at the UTC instants given here: two just before the range, the first and last
+    // day of January 2026, and one just after it.
+    async function seedAroundJanuary(): Promise<App> {
+      let now = new Date('2025-12-31T23:59:59.999Z');
+      const app = createApp({ now: () => now });
+      await placeOrder(app, 'token-alice', 'p-soap', 1);
+      now = new Date('2026-01-01T00:00:00.000Z');
+      await placeOrder(app, 'token-alice', 'p-tea', 1);
+      now = new Date('2026-01-31T23:59:59.999Z');
+      await placeOrder(app, 'token-alice', 'p-pen', 1);
+      now = new Date('2026-02-01T00:00:00.000Z');
+      await placeOrder(app, 'token-alice', 'p-rice', 1);
+      return app;
+    }
+
+    it('counts every day when no dates are given', async () => {
+      const app = await seedAroundJanuary();
+      const res = await call<SalesBody>(app, 'GET', '/admin/reports/sales', { token: 'token-admin' });
+      expect(res.body).toEqual({ orders: 4, revenuePaise: 49500 });
+    });
+
+    
+    it('uses from alone as an open-ended start', async () => {
+      const app = await seedAroundJanuary();
+      const res = await call<SalesBody>(app, 'GET', '/admin/reports/sales?from=2026-01-01', { token: 'token-admin' });
+      expect(res.body).toEqual({ orders: 3, revenuePaise: 45000 });
+    });
+
+    
+    it('accepts the same day as from and to', async () => {
+      const app = await seedAroundJanuary();
+      const res = await call<SalesBody>(app, 'GET', '/admin/reports/sales?from=2026-01-01&to=2026-01-01', {
+        token: 'token-admin',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ orders: 1, revenuePaise: 25000 });
+    });
+
+    it('leaves refunded and cancelled orders out of a date range', async () => {
+      const now = new Date('2026-01-05T10:00:00.000Z');
+      const app = createApp({ now: () => now });
+      const refunded = await placeOrder(app, 'token-alice', 'p-tea', 1);
+      await placeOrder(app, 'token-bob', 'p-pen', 2);
+      const cancelled = await placeOrder(app, 'token-bob', 'p-lamp', 1);
+      await call(app, 'POST', `/orders/${refunded}/refund`, { token: 'token-alice' });
+      await call(app, 'POST', `/orders/${cancelled}/cancel`, { token: 'token-bob' });
+      const res = await call<SalesBody>(app, 'GET', '/admin/reports/sales?from=2026-01-05&to=2026-01-05', {
+        token: 'token-admin',
+      });
+      expect(res.body).toEqual({ orders: 1, revenuePaise: 4000 });
+    });
+
+    it.each([
+      'from=2026-02-30',
+      'to=2026-02-30',
+      'from=2026-1-5',
+      'to=2026-13-01',
+      'from=2026-01-00',
+      'to=2026-01-01T00:00:00Z',
+      'from=',
+      'to=abc',
+    ])('answers 422 invalid_input for %s', async (query) => {
+      const res = await call<ErrorBody>(createApp(), 'GET', `/admin/reports/sales?${query}`, { token: 'token-admin' });
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('invalid_input');
+    });
+
+    it('answers 422 invalid_input when from is later than to', async () => {
+      const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/sales?from=2026-02-01&to=2026-01-31', {
+        token: 'token-admin',
+      });
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('invalid_input');
+    });
+
+    it('answers 403 forbidden to customers, before checking the dates', async () => {
+      const res = await call<ErrorBody>(createApp(), 'GET', '/admin/reports/sales?from=2026-02-30', {
+        token: 'token-alice',
+      });
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('forbidden');
+    });
   });
 });
 
