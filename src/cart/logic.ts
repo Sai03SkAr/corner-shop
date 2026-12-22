@@ -23,7 +23,7 @@ export function canAddToLine(state: State, userId: string, productId: string, qu
   if (product === undefined) {
     return false;
   }
-  const existing = getCart(state, userId).items.find((item) => item.productId !== productId);
+  const existing = getCart(state, userId).items.find((item) => item.productId === productId);
   const wanted = (existing?.quantity ?? 0) + quantity;
   return wanted <= product.stock && wanted <= MAX_LINE_QUANTITY;
 }
