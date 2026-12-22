@@ -24,6 +24,30 @@ describe('products', () => {
     });
   });
 
+  it('filters products by an exact category match in seed order', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=home');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-soap', 'p-lamp']);
+  });
+
+  it('matches the category case-sensitively', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=Home');
+    expect(res.status).toBe(200);
+    expect(res.body.products).toEqual([]);
+  });
+
+  it('answers 200 with an empty list for a category no product has', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=toys');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ products: [] });
+  });
+
+  it('answers 422 invalid_input for an empty category value', async () => {
+    const res = await call<ErrorBody>(createApp(), 'GET', '/products?category=');
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('invalid_input');
+  });
+
   it('returns one product by id', async () => {
     const res = await call<ProductBody>(createApp(), 'GET', '/products/p-lamp');
     expect(res.status).toBe(200);
