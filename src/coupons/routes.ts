@@ -5,7 +5,7 @@ import { ApiError } from '../shared/errors.ts';
 import { readJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
 import { requireText } from '../shared/validate.ts';
-import { findCoupon } from './logic.ts';
+import { findCoupon, meetsMinimum } from './logic.ts';
 
 export function couponRoutes(state: State): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
@@ -18,6 +18,9 @@ export function couponRoutes(state: State): Hono<AppEnv> {
       throw new ApiError(404, 'coupon_not_found', 'Coupon not found');
     }
     const userId = c.get('user').id;
+    if (!meetsMinimum(coupon, describeCart(state, userId).subtotalPaise)) {
+      throw new ApiError(409, 'coupon_minimum', 'Cart subtotal is below the coupon minimum');
+    }
     getCart(state, userId).coupon = coupon.code;
     return c.json(describeCart(state, userId));
   });
