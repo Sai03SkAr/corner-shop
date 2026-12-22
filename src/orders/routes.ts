@@ -4,7 +4,7 @@ import { ApiError } from '../shared/errors.ts';
 import { readOptionalJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
 import { optionalTrimmedText } from '../shared/validate.ts';
-import { createOrder, findVisibleOrder, listOrderPage } from './logic.ts';
+import { createOrder, findVisibleOrder, listOrderPage, reorder } from './logic.ts';
 
 const MIN_LIMIT = 1;
 const MAX_LIMIT = 50;
@@ -49,6 +49,8 @@ export function orderRoutes(state: State): Hono<AppEnv> {
   });
 
   router.get('/orders/:id', auth, (c) => c.json(findVisibleOrder(state, c.get('user'), c.req.param('id'))));
+
+  router.post('/orders/:id/reorder', auth, (c) => c.json(reorder(state, c.get('user').id, c.req.param('id'))));
 
   return router;
 }
