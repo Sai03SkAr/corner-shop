@@ -105,8 +105,17 @@ Optional query `sort`, e.g. `GET /products?sort=price_asc`:
 - `price_asc`: cheapest first by `pricePaise`. `price_desc`: most expensive first.
 - Products with the same price keep their seed order in both directions.
 - Any other value (including empty): `422 invalid_input`.
-- Combines with `category`: the category filter is applied first, then the sort.
+- Combines with `category` and `q`: the filters are applied first, then the sort.
 - Without the parameter the order is unchanged.
+
+Optional query `q`, e.g. `GET /products?q=tea`:
+
+- Returns only products whose `name` contains the text, ignoring upper and lower case, in seed order.
+- The text is trimmed first, then must be 1 to 50 characters. Otherwise `422 invalid_input`.
+- The text is matched literally: `.` and `*` have no special meaning.
+- Combines with `category` and `sort`: a product must match every filter given.
+- No match: `200` with an empty `products` list.
+- Without the parameter the response is unchanged.
 
 ### GET /products/:id
 
