@@ -177,6 +177,13 @@ Auth: any user. `200 { id, role, name, email }`.
 
 Auth: admin only (customers get `403 forbidden`). `200 { "orders": integer, "revenuePaise": integer }`, counting orders whose status is `placed` (refunded and cancelled orders are left out) and summing their `totalPaise`.
 
+### GET /admin/reports/low-stock
+
+Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthenticated`). `200 { "threshold": integer, "products": [{ "id", "name", "stock" }, ...] }`, listing products whose `stock` is less than or equal to the threshold.
+
+- Optional query `threshold`, e.g. `GET /admin/reports/low-stock?threshold=20`: an integer from 0 to 1000 inclusive. Without it the threshold is `10`. Any other value (empty, negative, decimal, non-numeric, above 1000): `422 invalid_input`. The role check runs first, so a customer gets `403` whatever the query.
+- Products are ordered by stock, lowest first; equal stock is ordered by product id, A to Z.
+
 ## Unknown routes
 
 Any other path or method combination answers `404 not_found` in the standard error shape.
