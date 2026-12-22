@@ -147,6 +147,56 @@ describe('products', () => {
     expect(res.body).toEqual({ products: [] });
   });
 
+  it('filters by minPaise alone, keeping a product priced exactly at the minimum', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?minPaise=9900');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-tea', 'p-rice', 'p-lamp', 'p-book']);
+  });
+
+  it('filters by maxPaise alone, keeping a product priced exactly at the maximum', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?maxPaise=9900');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-soap', 'p-book', 'p-pen']);
+  });
+
+  it('keeps products priced exactly at both minPaise and maxPaise', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?minPaise=4500&maxPaise=9900');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-soap', 'p-book']);
+  });
+
+  
+  it('answers 200 with an empty list when no product falls in the range', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?minPaise=200000');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ products: [] });
+  });
+
+  it('answers 422 invalid_input for a bound that is not written in digits only', async () => {
+    for (const param of ['minPaise', 'maxPaise']) {
+      for (const value of ['', '-1', '1.5', '1e3', '%2B5', '%201', 'abc']) {
+        const res = await call<ErrorBody>(createApp(), 'GET', `/products?${param}=${value}`);
+        expect(res.status).toBe(422);
+        expect(res.body.error.code).toBe('invalid_input');
+      }
+    }
+  });
+
+  it('answers 422 invalid_input when minPaise is above maxPaise', async () => {
+    const res = await call<ErrorBody>(createApp(), 'GET', '/products?minPaise=5000&maxPaise=4999');
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('invalid_input');
+  });
+
+  it('applies the price range together with category, text and sort', async () => {
+    const withCategory = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=home&minPaise=5000');
+    expect(withCategory.body.products.map((p) => p.id)).toEqual(['p-lamp']);
+    const withText = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=o&maxPaise=5000');
+    expect(withText.body.products.map((p) => p.id)).toEqual(['p-soap']);
+    const withSort = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?minPaise=2000&maxPaise=25000&sort=price_desc');
+    expect(withSort.body.products.map((p) => p.id)).toEqual(['p-tea', 'p-rice', 'p-book', 'p-soap', 'p-pen']);
+  });
+
   it('returns one product by id', async () => {
     const res = await call<ProductBody>(createApp(), 'GET', '/products/p-lamp');
     expect(res.status).toBe(200);
