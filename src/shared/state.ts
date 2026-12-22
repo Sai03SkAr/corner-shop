@@ -55,6 +55,13 @@ export interface Address {
   pincode: string;
 }
 
+export interface Review {
+  productId: string;
+  customer: string;
+  rating: number;
+  text: string;
+}
+
 export interface State {
   now: () => Date;
   users: Map<string, User>;
@@ -66,6 +73,7 @@ export interface State {
   addresses: Map<string, Address[]>;
   nextAddressNumber: number;
   wishlists: Map<string, string[]>;
+  reviews: Review[];
 }
 
 const SEED_USERS: readonly User[] = [
@@ -101,5 +109,6 @@ export function createState(now: () => Date): State {
     addresses: new Map(),
     nextAddressNumber: 1,
     wishlists: new Map(),
+    reviews: [],
   };
 }

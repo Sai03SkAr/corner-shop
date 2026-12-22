@@ -26,6 +26,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 400 | `bad_json` | Body is not parseable JSON |
 | 401 | `unauthenticated` | Missing, malformed or unknown bearer token |
 | 403 | `forbidden` | Authenticated but the role is not allowed |
+| 403 | `not_purchased` | `POST /products/:id/reviews` by a customer with no `placed` order containing that product |
 | 404 | `not_found` | Unknown route or resource, or a resource owned by another customer |
 | 404 | `product_not_found` | `POST /cart/items` or `PUT /wishlist/:productId` names an unknown product |
 | 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
@@ -38,6 +39,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 409 | `no_invoice` | `GET /orders/:id/invoice` for a `refunded` order |
 | 409 | `cancel_window_closed` | Cancelling a `placed` order more than 30 minutes after its `createdAt` |
 | 409 | `address_limit` | `POST /account/addresses` when the caller already has 5 addresses |
+| 409 | `already_reviewed` | `POST /products/:id/reviews` by a customer who already reviewed that product |
 | 413 | `payload_too_large` | Body over 10 000 characters |
 | 422 | `invalid_input` | Body is not an object, or a field fails its rule |
 | 500 | `internal_error` | Unexpected failure; the message never carries details |
@@ -130,6 +132,25 @@ Optional queries `minPaise` and `maxPaise`, e.g. `GET /products?minPaise=4500&ma
 ### GET /products/:id
 
 Public. `200 Product`. Unknown id: `404 not_found`.
+
+### GET /products/:id/reviews
+
+Public. `200 { "reviews": [Review, ...], "averageRating": number | null }`.
+
+- Each review is `{ "customer", "rating", "text" }`, where `customer` is the user id. Reviews are listed oldest first.
+- `averageRating` is the mean of the ratings, rounded to one decimal place (halves round up). It is `null` when there are no reviews.
+- Unknown product: `404 not_found`.
+
+### POST /products/:id/reviews
+
+Auth: any user. Body `{ "rating": integer, "text": string }`. Answers `201 { "customer", "rating", "text" }` with the saved review.
+
+- `rating`: integer from 1 to 5 inclusive. Decimals, strings and `null` are rejected.
+- `text`: trimmed first, then 1 to 500 characters.
+- Either field failing its rule: `422 invalid_input`, nothing saved.
+- Only a customer with a `placed` order containing this product may review it; otherwise `403 not_purchased`. Refunded and cancelled orders do not count.
+- One review per customer per product: a second answers `409 already_reviewed`.
+- Unknown product: `404 not_found`. The body is checked first, so an invalid body on an unknown product gives `422`.
 
 ### PATCH /admin/products/:id/price
 
