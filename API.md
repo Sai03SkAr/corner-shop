@@ -82,6 +82,13 @@ Carts start empty. The first order id is `o-1`.
 
 Public. `200 { "products": [Product, ...] }` in seed order, with current stock.
 
+Optional query `category`, e.g. `GET /products?category=home`:
+
+- Returns only products whose `category` is exactly the given value (case-sensitive), in seed order.
+- A category no product has: `200` with an empty `products` list.
+- Empty value (`?category=`): `422 invalid_input`.
+- Without the parameter the response is unchanged.
+
 ### GET /products/:id
 
 Public. `200 Product`. Unknown id: `404 not_found`.
