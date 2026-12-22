@@ -9,6 +9,12 @@ export function listProductsInCategory(state: State, category: string): Product[
   return listProducts(state).filter((p) => p.category === category);
 }
 
+// Plain substring test on lower-cased text: no regular expression, so every character in the query is literal.
+export function listProductsNamed(products: Product[], text: string): Product[] {
+  const needle = text.toLowerCase();
+  return products.filter((p) => p.name.toLowerCase().includes(needle));
+}
+
 export type PriceSort = 'price_asc' | 'price_desc';
 
 // Array.prototype.sort is stable, so products with equal prices keep their input order in both directions.

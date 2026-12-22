@@ -91,6 +91,62 @@ describe('products', () => {
     expect(none.body).toEqual({ products: [] });
   });
 
+  it('returns products whose name contains the text, ignoring case, in seed order', async () => {
+    const lower = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=tea');
+    expect(lower.status).toBe(200);
+    expect(lower.body.products.map((p) => p.id)).toEqual(['p-tea']);
+    const upper = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=TEA');
+    expect(upper.body.products.map((p) => p.id)).toEqual(['p-tea']);
+    const multi = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=a');
+    expect(multi.body.products.map((p) => p.id)).toEqual(['p-tea', 'p-rice', 'p-soap', 'p-lamp']);
+  });
+
+  it('trims the text before matching', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=%20%20tea%20');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-tea']);
+  });
+
+  it('answers 422 invalid_input when the trimmed text is empty or longer than 50 characters', async () => {
+    for (const value of ['', '%20%20', 'x'.repeat(51), `%20${'x'.repeat(51)}%20`]) {
+      const res = await call<ErrorBody>(createApp(), 'GET', `/products?q=${value}`);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('invalid_input');
+    }
+  });
+
+  it('accepts text of exactly 50 characters and of 1 character', async () => {
+    const long = await call<{ products: ProductBody[] }>(createApp(), 'GET', `/products?q=${'x'.repeat(50)}`);
+    expect(long.status).toBe(200);
+    expect(long.body).toEqual({ products: [] });
+    const short = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=o');
+    expect(short.status).toBe(200);
+    expect(short.body.products.map((p) => p.id)).toEqual(['p-soap', 'p-book']);
+  });
+
+  it('matches the text literally, so . and * match nothing special', async () => {
+    for (const value of ['.', '*']) {
+      const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', `/products?q=${value}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ products: [] });
+    }
+  });
+
+  it('applies the name text together with category and sort', async () => {
+    const withCategory = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=o&category=home');
+    expect(withCategory.body.products.map((p) => p.id)).toEqual(['p-soap']);
+    const asc = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=o&sort=price_asc');
+    expect(asc.body.products.map((p) => p.id)).toEqual(['p-soap', 'p-book']);
+    const desc = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=o&sort=price_desc');
+    expect(desc.body.products.map((p) => p.id)).toEqual(['p-book', 'p-soap']);
+  });
+
+  it('answers 200 with an empty list when no product name matches', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?q=zzz');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ products: [] });
+  });
+
   it('returns one product by id', async () => {
     const res = await call<ProductBody>(createApp(), 'GET', '/products/p-lamp');
     expect(res.status).toBe(200);
