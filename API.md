@@ -31,6 +31,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
 | 409 | `coupon_minimum` | `POST /cart/coupon` names a coupon whose minimum subtotal the cart does not reach |
 | 409 | `out_of_stock` | Requested quantity exceeds stock |
+| 409 | `stock_limit` | `POST /admin/products/:id/restock` would take stock above 10000 |
 | 409 | `empty_cart` | `POST /orders` with an empty cart |
 | 409 | `already_refunded` | Refunding an order that is already `refunded` |
 | 409 | `not_cancellable` | Cancelling an order that is not `placed` (whatever its age), or refunding a `cancelled` order |
@@ -129,6 +130,14 @@ Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthentic
 - Unknown product: `404 not_found`. The body is checked first, so an invalid body on an unknown product gives `422`.
 - Carts show the new price straight away, since carts are priced from current product prices.
 - Orders already placed keep the price they were placed at.
+
+### POST /admin/products/:id/restock
+
+Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthenticated`). Body `{ "quantity": integer }` adds the quantity to the product's stock and answers `200 Product` with the new stock.
+
+- `quantity`: integer from 1 to 1000 inclusive, otherwise `422 invalid_input` and the stock is unchanged. Strings, decimals, `null` and a missing field are rejected.
+- Stock may never exceed 10000. A restock that would pass it: `409 stock_limit` and the stock is unchanged. Exactly 10000 is allowed.
+- Unknown product: `404 not_found`. The body is checked first, so an invalid body on an unknown product gives `422`.
 
 ### GET /cart
 

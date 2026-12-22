@@ -4,10 +4,12 @@ import { ApiError, notFoundError } from '../shared/errors.ts';
 import { readJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
 import { requireInteger } from '../shared/validate.ts';
-import { findProduct, listProducts, listProductsInCategory, listProductsNamed, type PriceSort, setProductPrice, sortByPrice } from './logic.ts';
+import { findProduct, listProducts, listProductsInCategory, listProductsNamed, restockProduct, type PriceSort, setProductPrice, sortByPrice } from './logic.ts';
 
 const MIN_PRICE_PAISE = 1;
 const MAX_PRICE_PAISE = 10_000_000;
+const MIN_RESTOCK_QUANTITY = 1;
+const MAX_RESTOCK_QUANTITY = 1000;
 const MAX_NAME_QUERY_LENGTH = 50;
 
 function parseSort(raw: string | undefined): PriceSort | undefined {
@@ -58,6 +60,12 @@ export function productRoutes(state: State): Hono<AppEnv> {
     const body = await readJsonObject(c);
     const pricePaise = requireInteger(body, 'pricePaise', MIN_PRICE_PAISE, MAX_PRICE_PAISE);
     return c.json(setProductPrice(state, c.req.param('id'), pricePaise));
+  });
+
+  router.post('/admin/products/:id/restock', authenticate(state), requireAdmin, async (c) => {
+    const body = await readJsonObject(c);
+    const quantity = requireInteger(body, 'quantity', MIN_RESTOCK_QUANTITY, MAX_RESTOCK_QUANTITY);
+    return c.json(restockProduct(state, c.req.param('id'), quantity));
   });
 
   return router;
