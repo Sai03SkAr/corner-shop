@@ -330,6 +330,14 @@ Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthentic
 - Equal units are ordered by product id, A to Z. Products with no units sold are left out.
 - Optional query `limit`, e.g. `GET /admin/reports/top-products?limit=5`: an integer from 1 to 20 inclusive. Without it the limit is `3`. Any other value (empty, zero, negative, decimal, non-numeric, above 20): `422 invalid_input`. The role check runs first, so a customer gets `403` whatever the query.
 
+### GET /admin/reports/categories
+
+Auth: admin only (customers get `403 forbidden`; no token gives `401 unauthenticated`). `200 { "categories": [{ "category", "units", "revenuePaise" }, ...] }`, ordered by category name, A to Z.
+
+- Only orders whose status is `placed` count. Refunded and cancelled orders are left out.
+- `units` is the sum of line quantities and `revenuePaise` is the sum of `linePaise` for the category's lines, before any coupon discount.
+- Categories with no sales are left out.
+
 ### GET /wishlist
 
 Auth: any user. `200 { "productIds": [string, ...] }` containing only the caller's saved product ids, in the order they were first saved. A user with none gets an empty list.
