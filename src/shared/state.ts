@@ -89,7 +89,7 @@ const SEED_TOKENS: readonly (readonly [string, string])[] = [
 ];
 
 const SEED_PRODUCTS: readonly Product[] = [
-  { id: 'p-tea', name: 'Assam Tea', category: 'grocery', pricePaise: 25000, stock: 41 },
+  { id: 'p-tea', name: 'Assam Tea', category: 'grocery', pricePaise: 25000, stock: 40 },
   { id: 'p-rice', name: 'Basmati Rice', category: 'grocery', pricePaise: 18000, stock: 25 },
   { id: 'p-soap', name: 'Neem Soap', category: 'home', pricePaise: 4500, stock: 100 },
   { id: 'p-lamp', name: 'Desk Lamp', category: 'home', pricePaise: 129900, stock: 5 },
