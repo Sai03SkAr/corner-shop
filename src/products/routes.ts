@@ -1,8 +1,13 @@
 import { Hono } from 'hono';
+import { authenticate, requireAdmin } from '../shared/auth.ts';
 import { ApiError, notFoundError } from '../shared/errors.ts';
-import type { AppEnv } from '../shared/http.ts';
+import { readJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
-import { findProduct, listProducts, listProductsInCategory, type PriceSort, sortByPrice } from './logic.ts';
+import { requireInteger } from '../shared/validate.ts';
+import { findProduct, listProducts, listProductsInCategory, type PriceSort, setProductPrice, sortByPrice } from './logic.ts';
+
+const MIN_PRICE_PAISE = 1;
+const MAX_PRICE_PAISE = 10_000_000;
 
 function parseSort(raw: string | undefined): PriceSort | undefined {
   if (raw === undefined) {
@@ -33,6 +38,12 @@ export function productRoutes(state: State): Hono<AppEnv> {
       throw notFoundError('Product not found');
     }
     return c.json(product);
+  });
+
+  router.patch('/admin/products/:id/price', authenticate(state), requireAdmin, async (c) => {
+    const body = await readJsonObject(c);
+    const pricePaise = requireInteger(body, 'pricePaise', MIN_PRICE_PAISE, MAX_PRICE_PAISE);
+    return c.json(setProductPrice(state, c.req.param('id'), pricePaise));
   });
 
   return router;
