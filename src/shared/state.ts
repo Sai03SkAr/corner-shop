@@ -46,6 +46,14 @@ export interface Order {
   createdAt: string;
 }
 
+export interface Address {
+  id: string;
+  label: string;
+  line1: string;
+  city: string;
+  pincode: string;
+}
+
 export interface State {
   now: () => Date;
   users: Map<string, User>;
@@ -54,6 +62,8 @@ export interface State {
   carts: Map<string, Cart>;
   orders: Order[];
   nextOrderNumber: number;
+  addresses: Map<string, Address[]>;
+  nextAddressNumber: number;
 }
 
 const SEED_USERS: readonly User[] = [
@@ -86,5 +96,7 @@ export function createState(now: () => Date): State {
     carts: new Map(),
     orders: [],
     nextOrderNumber: 1,
+    addresses: new Map(),
+    nextAddressNumber: 1,
   };
 }
