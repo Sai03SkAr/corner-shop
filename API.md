@@ -95,6 +95,14 @@ Optional query `category`, e.g. `GET /products?category=home`:
 - Empty value (`?category=`): `422 invalid_input`.
 - Without the parameter the response is unchanged.
 
+Optional query `sort`, e.g. `GET /products?sort=price_asc`:
+
+- `price_asc`: cheapest first by `pricePaise`. `price_desc`: most expensive first.
+- Products with the same price keep their seed order in both directions.
+- Any other value (including empty): `422 invalid_input`.
+- Combines with `category`: the category filter is applied first, then the sort.
+- Without the parameter the order is unchanged.
+
 ### GET /products/:id
 
 Public. `200 Product`. Unknown id: `404 not_found`.

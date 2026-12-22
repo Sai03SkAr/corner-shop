@@ -8,6 +8,14 @@ export function listProductsInCategory(state: State, category: string): Product[
   return listProducts(state).filter((p) => p.category === category);
 }
 
+export type PriceSort = 'price_asc' | 'price_desc';
+
+// Array.prototype.sort is stable, so products with equal prices keep their input order in both directions.
+export function sortByPrice(products: Product[], order: PriceSort): Product[] {
+  const direction = order === 'price_asc' ? 1 : -1;
+  return [...products].sort((a, b) => direction * (a.pricePaise - b.pricePaise));
+}
+
 export function findProduct(state: State, id: string): Product | undefined {
   const product = state.products.get(id);
   return product === undefined ? undefined : { ...product };

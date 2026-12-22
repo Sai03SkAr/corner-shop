@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
+import { sortByPrice } from '../src/products/logic.ts';
+import type { Product } from '../src/shared/state.ts';
 import { call, type ErrorBody } from './support.ts';
 
 interface ProductBody {
@@ -46,6 +48,47 @@ describe('products', () => {
     const res = await call<ErrorBody>(createApp(), 'GET', '/products?category=');
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('invalid_input');
+  });
+
+  it('sorts products cheapest first for sort=price_asc', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?sort=price_asc');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-pen', 'p-soap', 'p-book', 'p-rice', 'p-tea', 'p-lamp']);
+  });
+
+  it('sorts products most expensive first for sort=price_desc', async () => {
+    const res = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?sort=price_desc');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.id)).toEqual(['p-lamp', 'p-tea', 'p-rice', 'p-book', 'p-soap', 'p-pen']);
+  });
+
+  it('keeps seed order for products with equal prices in both directions', () => {
+    const products: Product[] = [
+      { id: 'a', name: 'A', category: 'x', pricePaise: 100, stock: 1 },
+      { id: 'b', name: 'B', category: 'x', pricePaise: 50, stock: 1 },
+      { id: 'c', name: 'C', category: 'x', pricePaise: 100, stock: 1 },
+      { id: 'd', name: 'D', category: 'x', pricePaise: 50, stock: 1 },
+    ];
+    expect(sortByPrice(products, 'price_asc').map((p) => p.id)).toEqual(['b', 'd', 'a', 'c']);
+    expect(sortByPrice(products, 'price_desc').map((p) => p.id)).toEqual(['a', 'c', 'b', 'd']);
+    expect(products.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('answers 422 invalid_input for any sort value other than price_asc or price_desc', async () => {
+    for (const value of ['', 'name', 'PRICE_ASC', 'price']) {
+      const res = await call<ErrorBody>(createApp(), 'GET', `/products?sort=${value}`);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('invalid_input');
+    }
+  });
+
+  it('filters by category first, then sorts the filtered products', async () => {
+    const desc = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=grocery&sort=price_desc');
+    expect(desc.body.products.map((p) => p.id)).toEqual(['p-tea', 'p-rice']);
+    const asc = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=home&sort=price_asc');
+    expect(asc.body.products.map((p) => p.id)).toEqual(['p-soap', 'p-lamp']);
+    const none = await call<{ products: ProductBody[] }>(createApp(), 'GET', '/products?category=toys&sort=price_asc');
+    expect(none.body).toEqual({ products: [] });
   });
 
   it('returns one product by id', async () => {
