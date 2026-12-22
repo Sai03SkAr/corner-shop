@@ -55,6 +55,14 @@ export function removeItem(state: State, userId: string, productId: string): voi
   cart.items.splice(index, 1);
 }
 
+export function removeCoupon(state: State, userId: string): void {
+  const cart = getCart(state, userId);
+  if (cart.coupon === null) {
+    throw new ApiError(409, 'no_coupon', 'Cart has no coupon');
+  }
+  cart.coupon = null;
+}
+
 export function clearCart(state: State, userId: string): void {
   const cart = getCart(state, userId);
   cart.items.splice(0);

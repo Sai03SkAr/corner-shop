@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { describeCart, getCart } from '../cart/logic.ts';
+import { describeCart, getCart, removeCoupon } from '../cart/logic.ts';
 import { authenticate } from '../shared/auth.ts';
 import { ApiError } from '../shared/errors.ts';
 import { readJsonObject, type AppEnv } from '../shared/http.ts';
@@ -25,6 +25,12 @@ export function couponRoutes(state: State): Hono<AppEnv> {
       throw new ApiError(409, 'coupon_minimum', 'Cart subtotal is below the coupon minimum');
     }
     getCart(state, userId).coupon = coupon.code;
+    return c.json(describeCart(state, userId));
+  });
+
+  router.delete('/cart/coupon', auth, (c) => {
+    const userId = c.get('user').id;
+    removeCoupon(state, userId);
     return c.json(describeCart(state, userId));
   });
 
