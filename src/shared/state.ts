@@ -33,7 +33,7 @@ export interface OrderLine {
   linePaise: number;
 }
 
-export type OrderStatus = 'placed' | 'refunded';
+export type OrderStatus = 'placed' | 'refunded' | 'cancelled';
 
 export interface Order {
   id: string;

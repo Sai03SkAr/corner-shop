@@ -6,7 +6,7 @@ export interface SalesReport {
 }
 
 export function salesReport(state: State): SalesReport {
-  const counted = state.orders.filter((order) => order.status !== 'refunded');
+  const counted = state.orders.filter((order) => order.status === 'placed');
   return {
     orders: counted.length,
     revenuePaise: counted.reduce((sum, order) => sum + order.totalPaise, 0),
