@@ -32,6 +32,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 404 | `coupon_not_found` | `POST /cart/coupon` names an unknown coupon |
 | 409 | `coupon_minimum` | `POST /cart/coupon` names a coupon whose minimum subtotal the cart does not reach |
 | 409 | `coupon_expired` | `POST /cart/coupon` names a coupon past its expiry, or `POST /orders` has an expired coupon on the cart |
+| 409 | `no_coupon` | `DELETE /cart/coupon` when the caller's cart has no coupon |
 | 409 | `out_of_stock` | Requested quantity exceeds stock |
 | 409 | `stock_limit` | `POST /admin/products/:id/restock` would take stock above 10000 |
 | 409 | `empty_cart` | `POST /orders` with an empty cart |
@@ -214,6 +215,12 @@ Auth: any user. Body `{ "code": string }` (1 to 64 characters, else `422 invalid
 - `NEWYEAR25`: `discountPaise = floor(subtotalPaise * 25 / 100)`. Valid up to and including `2027-01-05T23:59:59.999Z`; applying it later gives `409 coupon_expired`. If it expires while on the cart, `GET /cart` still shows the coupon but `discountPaise` is `0`.
 
 It may be applied to an empty cart only if the coupon has no minimum.
+
+### DELETE /cart/coupon
+
+Auth: any user. Removes the coupon from the caller's cart. `200 Cart` with `coupon` `null` and `discountPaise` `0`. Cart lines are not touched, and a coupon can be applied again afterwards. With no coupon on the cart: `409 no_coupon`.
+
+It changes only the caller's cart.
 
 ### POST /orders
 

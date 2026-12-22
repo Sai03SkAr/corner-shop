@@ -144,6 +144,56 @@ describe('coupons', () => {
     expect(res.body.coupon).toBeNull();
   });
 
+  describe('removing a coupon', () => {
+    it('removes the coupon and returns the cart with no discount', async () => {
+      const app = createApp();
+      await addToCart(app, alice, 'p-tea', 2);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      const res = await call<CartBody>(app, 'DELETE', '/cart/coupon', { token: alice });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ subtotalPaise: 50000, discountPaise: 0, totalPaise: 50000, coupon: null });
+    });
+
+    it('answers 409 no_coupon when the cart has no coupon', async () => {
+      const app = createApp();
+      await addToCart(app, alice, 'p-tea', 2);
+      const res = await call<ErrorBody>(app, 'DELETE', '/cart/coupon', { token: alice });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('no_coupon');
+    });
+
+    it('leaves the cart lines untouched', async () => {
+      const app = createApp();
+      await addToCart(app, alice, 'p-tea', 2);
+      await addToCart(app, alice, 'p-book', 1);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      const before = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+      const res = await call<CartBody>(app, 'DELETE', '/cart/coupon', { token: alice });
+      expect(res.body.lines).toEqual(before.body.lines);
+    });
+
+    it('allows the same coupon to be applied again afterwards', async () => {
+      const app = createApp();
+      await addToCart(app, alice, 'p-tea', 2);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      await call(app, 'DELETE', '/cart/coupon', { token: alice });
+      const res = await call<CartBody>(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ discountPaise: 5000, coupon: 'WELCOME10' });
+    });
+
+    it('changes only the caller cart', async () => {
+      const app = createApp();
+      await addToCart(app, alice, 'p-tea', 2);
+      await addToCart(app, 'token-bob', 'p-tea', 2);
+      await call(app, 'POST', '/cart/coupon', { token: alice, body: { code: 'WELCOME10' } });
+      await call(app, 'POST', '/cart/coupon', { token: 'token-bob', body: { code: 'WELCOME10' } });
+      await call(app, 'DELETE', '/cart/coupon', { token: alice });
+      const bob = await call<CartBody>(app, 'GET', '/cart', { token: 'token-bob' });
+      expect(bob.body).toMatchObject({ discountPaise: 5000, coupon: 'WELCOME10' });
+    });
+  });
+
   describe('NEWYEAR25', () => {
     it('takes 25% off the subtotal, rounded down to a whole paise', () => {
       const coupon = findCoupon('NEWYEAR25');
