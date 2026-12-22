@@ -34,6 +34,7 @@ The `message` is human text and may change; tests should rely on the status and 
 | 409 | `empty_cart` | `POST /orders` with an empty cart |
 | 409 | `already_refunded` | Refunding an order that is already `refunded` |
 | 409 | `not_cancellable` | Cancelling an order that is not `placed` (whatever its age), or refunding a `cancelled` order |
+| 409 | `no_invoice` | `GET /orders/:id/invoice` for a `refunded` order |
 | 409 | `cancel_window_closed` | Cancelling a `placed` order more than 30 minutes after its `createdAt` |
 | 409 | `address_limit` | `POST /account/addresses` when the caller already has 5 addresses |
 | 413 | `payload_too_large` | Body over 10 000 characters |
@@ -182,6 +183,17 @@ Optional paging queries, e.g. `GET /orders?limit=10&offset=20`:
 ### GET /orders/:id
 
 Auth: any user. The caller's own order, or any order for an admin: `200 Order`. Otherwise (unknown id, or another customer's order): `404 not_found`.
+
+### GET /orders/:id/invoice
+
+Auth: any user, with the same visibility as `GET /orders/:id` (own order, or admin for any). `200`:
+
+`{ "invoiceNumber": string, "orderId": string, "totalPaise": integer, "taxablePaise": integer, "gstPaise": integer }`
+
+- Prices include 18% GST. `taxablePaise` is `totalPaise * 100 / 118` rounded to the nearest paise (half rounds up), and `gstPaise` is `totalPaise - taxablePaise`.
+- `invoiceNumber` is `INV-<year>-<number>`: the UTC year of the order's `createdAt`, and the order number padded to 6 digits. Order `o-7` from 2026 is `INV-2026-000007`.
+- A `refunded` order: `409 no_invoice`.
+- Invisible or unknown order: `404 not_found`.
 
 ### POST /orders/:id/refund
 
