@@ -44,6 +44,7 @@ export interface Order {
   discountPaise: number;
   totalPaise: number;
   createdAt: string;
+  note: string | null;
 }
 
 export interface Address {

@@ -23,6 +23,22 @@ export function requireTrimmedText(body: Record<string, unknown>, field: string,
   return trimmed;
 }
 
+// Absent means null. Present must be a string; after trimming, blank means null and longer than max is invalid.
+export function optionalTrimmedText(body: Record<string, unknown>, field: string, max: number): string | null {
+  const value = body[field];
+  if (value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    throw invalid(field, `must be a string of up to ${max} characters after trimming`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > max) {
+    throw invalid(field, `must be a string of up to ${max} characters after trimming`);
+  }
+  return trimmed === '' ? null : trimmed;
+}
+
 const PINCODE_PATTERN = /^[1-9]\d{5}$/;
 
 export function requirePincode(body: Record<string, unknown>, field: string): string {

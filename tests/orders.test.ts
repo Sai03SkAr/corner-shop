@@ -25,6 +25,7 @@ describe('orders', () => {
       discountPaise: 0,
       totalPaise: 52000,
       createdAt: '2026-01-02T03:04:05.000Z',
+      note: null,
     });
     const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
     expect(cart.body.lines).toEqual([]);
@@ -112,5 +113,60 @@ describe('orders', () => {
     const res = await call<ErrorBody>(app, 'POST', '/orders', { token: alice });
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: { code: 'internal_error', message: 'Internal server error' } });
+  });
+
+  it('stores the trimmed note and shows it in every order read', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-pen', 1);
+    const created = await call<OrderBody>(app, 'POST', '/orders', { token: alice, body: { note: '  Leave at the gate  ' } });
+    expect(created.status).toBe(201);
+    expect(created.body.note).toBe('Leave at the gate');
+    const byId = await call<OrderBody>(app, 'GET', `/orders/${created.body.id}`, { token: alice });
+    expect(byId.body.note).toBe('Leave at the gate');
+    const list = await call<{ orders: OrderBody[] }>(app, 'GET', '/orders', { token: alice });
+    expect(list.body.orders[0]?.note).toBe('Leave at the gate');
+  });
+
+  it.each<[string, unknown]>([
+    ['no body', undefined],
+    ['an empty object', {}],
+    ['a blank note', { note: '   ' }],
+  ])('stores a null note for %s', async (_label, body) => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-pen', 1);
+    const res = await call<OrderBody>(app, 'POST', '/orders', { token: alice, body });
+    expect(res.status).toBe(201);
+    expect(res.body.note).toBeNull();
+  });
+
+  it('accepts a note of exactly 200 characters after trimming', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-pen', 1);
+    const note = 'n'.repeat(200);
+    const res = await call<OrderBody>(app, 'POST', '/orders', { token: alice, body: { note: `  ${note}  ` } });
+    expect(res.status).toBe(201);
+    expect(res.body.note).toBe(note);
+  });
+
+  it('answers 422 invalid_input for a note over 200 characters after trimming, keeping the cart', async () => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-pen', 1);
+    const res = await call<ErrorBody>(app, 'POST', '/orders', { token: alice, body: { note: ` ${'n'.repeat(201)} ` } });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('invalid_input');
+    const cart = await call<CartBody>(app, 'GET', '/cart', { token: alice });
+    expect(cart.body.lines).toHaveLength(1);
+    const orders = await call<{ orders: OrderBody[] }>(app, 'GET', '/orders', { token: alice });
+    expect(orders.body.orders).toEqual([]);
+  });
+
+  it.each<unknown>([5, true, ['tea'], { text: 'x' }, null])('answers 422 invalid_input for a non-string note %j', async (note) => {
+    const app = createApp();
+    await addToCart(app, alice, 'p-pen', 1);
+    const res = await call<ErrorBody>(app, 'POST', '/orders', { token: alice, body: { note } });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('invalid_input');
+    const orders = await call<{ orders: OrderBody[] }>(app, 'GET', '/orders', { token: alice });
+    expect(orders.body.orders).toEqual([]);
   });
 });

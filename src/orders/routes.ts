@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { authenticate } from '../shared/auth.ts';
 import { ApiError } from '../shared/errors.ts';
-import type { AppEnv } from '../shared/http.ts';
+import { readOptionalJsonObject, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
+import { optionalTrimmedText } from '../shared/validate.ts';
 import { createOrder, findVisibleOrder, listOrderPage } from './logic.ts';
 
 const MIN_LIMIT = 1;
 const MAX_LIMIT = 50;
+export const MAX_NOTE_LENGTH = 200;
 const DIGITS_PATTERN = /^[0-9]+$/;
 
 function parseLimit(raw: string | undefined): number | undefined {
@@ -34,7 +36,11 @@ export function orderRoutes(state: State): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
   const auth = authenticate(state);
 
-  router.post('/orders', auth, (c) => c.json(createOrder(state, c.get('user').id), 201));
+  router.post('/orders', auth, async (c) => {
+    const body = await readOptionalJsonObject(c);
+    const note = optionalTrimmedText(body, 'note', MAX_NOTE_LENGTH);
+    return c.json(createOrder(state, c.get('user').id, note), 201);
+  });
 
   router.get('/orders', auth, (c) => {
     const limit = parseLimit(c.req.query('limit'));

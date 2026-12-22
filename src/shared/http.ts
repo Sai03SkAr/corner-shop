@@ -9,7 +9,16 @@ export interface AppEnv {
 export const MAX_BODY_CHARS = 10_000;
 
 export async function readJsonObject(c: Context): Promise<Record<string, unknown>> {
+  return parseJsonObject(await c.req.text());
+}
+
+// A missing or blank body reads as an empty object, so every field in it is optional.
+export async function readOptionalJsonObject(c: Context): Promise<Record<string, unknown>> {
   const text = await c.req.text();
+  return text.length <= MAX_BODY_CHARS && text.trim() === '' ? {} : parseJsonObject(text);
+}
+
+function parseJsonObject(text: string): Record<string, unknown> {
   if (text.length > MAX_BODY_CHARS) {
     throw new ApiError(413, 'payload_too_large', 'Request body is too large');
   }

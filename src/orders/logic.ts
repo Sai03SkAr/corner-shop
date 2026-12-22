@@ -4,7 +4,7 @@ import { ApiError, notFoundError } from '../shared/errors.ts';
 import type { Order, State, User } from '../shared/state.ts';
 import { canFulfil, reserve } from '../stock/logic.ts';
 
-export function createOrder(state: State, customerId: string): Order {
+export function createOrder(state: State, customerId: string, note: string | null): Order {
   const cart = getCart(state, customerId);
   if (cart.items.length === 0) {
     throw new ApiError(409, 'empty_cart', 'Cart is empty');
@@ -25,6 +25,7 @@ export function createOrder(state: State, customerId: string): Order {
     discountPaise: priced.discountPaise,
     totalPaise: priced.totalPaise,
     createdAt: state.now().toISOString(),
+    note,
   };
   state.orders.push(order);
   state.carts.delete(customerId);

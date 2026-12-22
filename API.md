@@ -83,7 +83,7 @@ Carts start empty. The first order id is `o-1`.
 
 **Cart**: `{ lines, subtotalPaise, discountPaise, totalPaise, coupon }` where each line is `{ productId, name, quantity, unitPaise, linePaise }` in the order the products were first added, and `coupon` is the applied code or `null`. `linePaise = unitPaise * quantity`, `subtotalPaise` is the sum of lines, `totalPaise = subtotalPaise - discountPaise`.
 
-**Order**: `{ id, customer, status, lines, subtotalPaise, discountPaise, totalPaise, createdAt }`. `status` is `placed`, `refunded` or `cancelled`. `customer` is the user id. Lines are the same shape as cart lines.
+**Order**: `{ id, customer, status, lines, subtotalPaise, discountPaise, totalPaise, createdAt, note }`. `note` is the trimmed delivery note or `null`. `status` is `placed`, `refunded` or `cancelled`. `customer` is the user id. Lines are the same shape as cart lines.
 
 **Address**: `{ id, label, line1, city, pincode }`. Addresses belong to one customer and are never shown to anyone else.
 
@@ -170,8 +170,9 @@ It may be applied to an empty cart only if the coupon has no minimum.
 
 ### POST /orders
 
-Auth: any user. No body needed. Builds an order from the caller's cart using current server prices and the applied coupon.
+Auth: any user. Body is optional: `{ "note": string }`. Builds an order from the caller's cart using current server prices and the applied coupon.
 
+- `note`: trimmed and stored on the order. Absent, blank after trimming, or no body at all stores `null`. Longer than 200 characters after trimming, or not a string (including `null`): `422 invalid_input`, nothing is created and the cart is kept. Exactly 200 characters is allowed.
 - Empty cart: `409 empty_cart`.
 - If any line exceeds current stock: `409 out_of_stock`; nothing changes and the cart is kept.
 - Success: `201 Order` with `status: "placed"`. Stock is reduced by each line's quantity, and the cart (including its coupon) is emptied.
