@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { authenticate } from '../shared/auth.ts';
-import type { AppEnv } from '../shared/http.ts';
+import { refuseOversizedBody, type AppEnv } from '../shared/http.ts';
 import type { State } from '../shared/state.ts';
 import { listWishlist, removeFromWishlist, saveToWishlist } from './logic.ts';
 
@@ -10,7 +10,8 @@ export function wishlistRoutes(state: State): Hono<AppEnv> {
 
   router.get('/wishlist', auth, (c) => c.json({ productIds: listWishlist(state, c.get('user').id) }));
 
-  router.put('/wishlist/:productId', auth, (c) => {
+  router.put('/wishlist/:productId', auth, async (c) => {
+    await refuseOversizedBody(c);
     const productIds = saveToWishlist(state, c.get('user').id, c.req.param('productId'));
     return c.json({ productIds });
   });
